@@ -1,0 +1,8 @@
+<svg height="128" width="128" xmlns="http://www.w3.org/2000/svg">
+  <rect width="128" height="128" rx="16" fill="#0d1321"/>
+  <rect x="20" y="24" width="88" height="62" rx="6" fill="#1d2d44" stroke="#4cc9f0" stroke-width="4"/>
+  <rect x="28" y="32" width="72" height="46" fill="#081c15"/>
+  <text x="64" y="62" font-family="monospace" font-size="22" font-weight="bold" fill="#72efdd" text-anchor="middle">PC13</text>
+  <rect x="48" y="90" width="32" height="10" fill="#748cab"/>
+  <rect x="34" y="100" width="60" height="8" rx="3" fill="#3e5c76"/>
+</svg>

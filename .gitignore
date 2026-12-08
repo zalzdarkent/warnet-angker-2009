@@ -1,0 +1,18 @@
+# Godot 4+ specific ignores
+.godot/
+*.translation
+
+# Mono / C# (if added later)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Export builds
+export/
+builds/
+
+# Python / OS / Editor temporary files
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
