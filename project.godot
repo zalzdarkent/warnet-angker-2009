@@ -12,12 +12,13 @@ config_version=5
 
 config/name="Warnet Angker 2009: Shift Malam"
 config/description="Game misteri horor psikologis berlatar warnet tahun 2009 dengan plot twist multi-chapter."
-run/main_scene="res://scenes/MainMenu.tscn"
+run/main_scene="res://scenes/SplashIntro.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
+SettingsManager="*res://scripts/SettingsManager.gd"
 GameState="*res://scripts/GameState.gd"
 AudioManager="*res://scripts/AudioManager.gd"
 

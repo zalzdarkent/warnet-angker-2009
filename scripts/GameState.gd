@@ -8,6 +8,9 @@ signal open_repair_requested(target_id: String, title: String)
 signal open_dialogue_requested(speaker: String, lines: Array)
 signal open_ending_sequence_requested
 
+const SAVE_PATH := "user://savegame.json"
+const SAVE_VERSION := 1
+
 var current_night: int = 1
 var money: int = 0
 var night_money: int = 0
@@ -24,10 +27,15 @@ var mirc_messages: Array = []
 var cctv_note: String = ""
 var shift_ready_to_end: bool = false
 
+var has_saved_pose: bool = false
+var saved_player_pos: Vector3 = Vector3(1.85, 0.05, 5.45)
+var saved_player_rot_y: float = 0.0
+
 func start_new_game() -> void:
 	current_night = 1
 	money = 0
 	collected_clues.clear()
+	has_saved_pose = false
 	load_night(1)
 
 func load_night(night: int) -> void:
@@ -35,6 +43,7 @@ func load_night(night: int) -> void:
 	night_money = 0
 	customer_progress.clear()
 	shift_ready_to_end = false
+	has_saved_pose = false
 
 	var cfg: Dictionary = NightData.get_night_config(night)
 	target_money = cfg.get("target_money", 0)
@@ -53,6 +62,7 @@ func load_night(night: int) -> void:
 			"billed": false
 		}
 
+	save_game()
 	emit_signal("night_started", night)
 	emit_signal("state_changed")
 
@@ -65,6 +75,7 @@ func get_customer_by_pc(pc_num: int) -> Dictionary:
 func mark_talked(customer_id: String) -> void:
 	if customer_progress.has(customer_id):
 		customer_progress[customer_id]["talked"] = true
+		save_game()
 		emit_signal("state_changed")
 
 func mark_repaired(target_id: String) -> void:
@@ -77,6 +88,7 @@ func mark_repaired(target_id: String) -> void:
 	elif customer_progress.has(target_id):
 		customer_progress[target_id]["repaired"] = true
 		emit_signal("notification_pushed", "Perbaikan selesai! Pelanggan bisa lanjut.")
+	save_game()
 	emit_signal("state_changed")
 
 func bill_customer(customer_id: String) -> bool:
@@ -109,6 +121,7 @@ func bill_customer(customer_id: String) -> bool:
 		emit_signal("notification_pushed", "Fragmen Ingatan ditemukan! Cek tab Bukti/Memori.")
 
 	_check_shift_completion()
+	save_game()
 	emit_signal("state_changed")
 	return true
 
@@ -126,3 +139,111 @@ func _check_shift_completion() -> void:
 func advance_to_next_night() -> void:
 	if current_night < 5:
 		load_night(current_night + 1)
+
+func save_player_pose(pos: Vector3, rot_y_rad: float) -> void:
+	has_saved_pose = true
+	saved_player_pos = pos
+	saved_player_rot_y = rot_y_rad
+	save_game()
+
+func save_game() -> void:
+	var payload := {
+		"version": SAVE_VERSION,
+		"current_night": current_night,
+		"money": money,
+		"night_money": night_money,
+		"target_money": target_money,
+		"customer_progress": customer_progress,
+		"router_broken": router_broken,
+		"power_out": power_out,
+		"collected_clues": collected_clues,
+		"mirc_messages": mirc_messages,
+		"shift_ready_to_end": shift_ready_to_end,
+		"has_saved_pose": has_saved_pose,
+		"player_pos": [saved_player_pos.x, saved_player_pos.y, saved_player_pos.z],
+		"player_rot_y": saved_player_rot_y,
+		"saved_at": Time.get_datetime_string_from_system(false, true),
+	}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(payload, "\t"))
+		file.close()
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func get_save_summary() -> Dictionary:
+	if not has_save():
+		return {}
+	var txt := FileAccess.get_file_as_string(SAVE_PATH)
+	var parsed: Variant = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var data: Dictionary = parsed
+	if int(data.get("version", 0)) != SAVE_VERSION:
+		return {}
+	return {
+		"night": int(data.get("current_night", 1)),
+		"money": int(data.get("money", 0)),
+		"saved_at": str(data.get("saved_at", "")),
+	}
+
+func load_saved_game() -> bool:
+	if not has_save():
+		return false
+	var txt := FileAccess.get_file_as_string(SAVE_PATH)
+	var parsed: Variant = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = parsed
+	if int(data.get("version", 0)) != SAVE_VERSION:
+		return false
+
+	current_night = clampi(int(data.get("current_night", 1)), 1, 5)
+	money = int(data.get("money", 0))
+	night_money = int(data.get("night_money", 0))
+
+	var cfg: Dictionary = NightData.get_night_config(current_night)
+	target_money = int(data.get("target_money", cfg.get("target_money", 0)))
+	customers = cfg.get("customers", []).duplicate(true)
+	cctv_note = cfg.get("cctv_note", "")
+
+	var saved_prog: Dictionary = data.get("customer_progress", {})
+	customer_progress.clear()
+	for c in customers:
+		var cid: String = c["id"]
+		if saved_prog.has(cid):
+			customer_progress[cid] = saved_prog[cid]
+		else:
+			customer_progress[cid] = {
+				"talked": false,
+				"repaired": not c.get("needs_repair", false),
+				"billed": false
+			}
+
+	router_broken = bool(data.get("router_broken", false))
+	power_out = bool(data.get("power_out", false))
+
+	collected_clues.clear()
+	for cl in data.get("collected_clues", []):
+		collected_clues.append(str(cl))
+
+	var saved_mirc: Variant = data.get("mirc_messages", [])
+	if typeof(saved_mirc) == TYPE_ARRAY and not (saved_mirc as Array).is_empty():
+		mirc_messages = (saved_mirc as Array).duplicate(true)
+	else:
+		mirc_messages = cfg.get("mirc_messages", []).duplicate(true)
+
+	shift_ready_to_end = bool(data.get("shift_ready_to_end", false))
+	has_saved_pose = bool(data.get("has_saved_pose", false))
+	var pos_arr: Array = data.get("player_pos", [1.85, 0.05, 5.45])
+	if pos_arr.size() == 3:
+		saved_player_pos = Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+	saved_player_rot_y = float(data.get("player_rot_y", 0.0))
+
+	emit_signal("state_changed")
+	return true
+
+func delete_save() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

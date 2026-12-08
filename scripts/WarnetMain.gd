@@ -18,10 +18,16 @@ var operator_os: OperatorOS
 var repair_ui: RepairMinigame
 var dialogue_ui: DialogueBox
 var ending_ui: EndingSequence
+var pause_menu: PauseMenu
+var settings_modal: SettingsModal
+var confirm_modal: ConfirmDialogModal
+
+var _pending_exit_action: String = ""
 var _heartbeat_timer: float = 0.0
 var _notif_timer: float = 0.0
 
 func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)
 	_style_hud()
 
 	warnet.object_interacted.connect(_on_object_interacted)
@@ -45,15 +51,50 @@ func _ready() -> void:
 	$HUD.add_child(ending_ui)
 	ending_ui.return_to_menu.connect(_on_return_to_menu)
 
+	pause_menu = PauseMenu.new()
+	$HUD.add_child(pause_menu)
+	pause_menu.resumed.connect(_resume_player)
+	pause_menu.settings_requested.connect(_on_pause_settings)
+	pause_menu.exit_to_menu_requested.connect(func(): _ask_leave("menu"))
+	pause_menu.quit_game_requested.connect(func(): _ask_leave("quit"))
+
+	settings_modal = SettingsModal.new()
+	$HUD.add_child(settings_modal)
+	settings_modal.closed.connect(func():
+		if pause_menu.visible:
+			return
+		_resume_player()
+	)
+
+	confirm_modal = ConfirmDialogModal.new()
+	$HUD.add_child(confirm_modal)
+	confirm_modal.confirmed.connect(_on_confirm_leave)
+
 	GameState.state_changed.connect(_refresh_all)
 	GameState.night_started.connect(_on_night_started)
 	GameState.notification_pushed.connect(_show_notification)
+	SettingsManager.settings_changed.connect(_apply_visual_settings)
 
 	AudioManager.start_ambient()
-	_on_night_started(GameState.current_night)
+	_apply_visual_settings()
 	_on_flashlight_changed(player.flashlight_on)
+
+	if GameState.has_saved_pose:
+		player.global_position = GameState.saved_player_pos
+		player.rotation.y = GameState.saved_player_rot_y
+		_show_notification("Melanjutkan Malam %d..." % GameState.current_night)
+	else:
+		_on_night_started(GameState.current_night)
+
 	_refresh_all()
 	player.set_active(true)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_current_pose()
+		_pause_player()
+		pause_menu.open()
+		_ask_leave("quit")
 
 func _style_hud() -> void:
 	top_left_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#080C12", 0.88), Color("#233247"), 8, 16, 12, 1))
@@ -63,24 +104,77 @@ func _style_hud() -> void:
 	prompt_panel.visible = false
 	notif_panel.visible = false
 
+func _apply_visual_settings() -> void:
+	if not operator_os.visible and not ending_ui.visible:
+		horror_filter.visible = SettingsManager.retro_shader_enabled
+
 func _process(delta: float) -> void:
 	if _notif_timer > 0.0:
 		_notif_timer -= delta
 		if _notif_timer <= 0.0:
 			notif_panel.visible = false
 
-	if GameState.current_night == 4 and not ending_ui.visible:
+	if GameState.current_night == 4 and not ending_ui.visible and not pause_menu.visible:
 		_heartbeat_timer += delta
 		if _heartbeat_timer >= 4.5:
 			_heartbeat_timer = 0.0
 			AudioManager.play_sfx("heart_beep", -10.0)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and player.can_move:
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-		else:
-			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	if event.is_action_pressed("ui_cancel"):
+		if confirm_modal.visible:
+			return
+		if settings_modal.visible:
+			settings_modal.visible = false
+			return
+		if pause_menu.visible:
+			pause_menu.visible = false
+			_resume_player()
+			return
+		if operator_os.visible:
+			operator_os.visible = false
+			_resume_player()
+			return
+		if repair_ui.visible:
+			repair_ui.visible = false
+			_resume_player()
+			return
+		if dialogue_ui.visible or ending_ui.visible:
+			return
+		_save_current_pose()
+		_pause_player()
+		pause_menu.open()
+
+func _save_current_pose() -> void:
+	GameState.save_player_pose(player.global_position, player.rotation.y)
+
+func _on_pause_settings() -> void:
+	settings_modal.open()
+
+func _ask_leave(action: String) -> void:
+	_pending_exit_action = action
+	_save_current_pose()
+	if action == "menu":
+		confirm_modal.ask(
+			"KEMBALI KE MENU UTAMA",
+			"Progres Malam %d sudah disimpan otomatis.\nAnda bisa melanjutkannya nanti lewat tombol Continue.\n\nYakin kembali ke Menu Utama?" % GameState.current_night,
+			"Ya, Ke Menu Utama",
+			false
+		)
+	else:
+		confirm_modal.ask(
+			"KELUAR DARI PERMAINAN",
+			"Progres Malam %d sudah disimpan otomatis.\nAnda bisa melanjutkannya lagi nanti.\n\nYakin ingin keluar sekarang?" % GameState.current_night,
+			"Ya, Keluar Game",
+			true
+		)
+
+func _on_confirm_leave() -> void:
+	_save_current_pose()
+	if _pending_exit_action == "menu":
+		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+	elif _pending_exit_action == "quit":
+		get_tree().quit()
 
 func _on_night_started(night: int) -> void:
 	var cfg: Dictionary = NightData.get_night_config(night)
@@ -91,7 +185,6 @@ func _on_night_started(night: int) -> void:
 		AudioManager.play_sfx("power_down")
 	elif night == 5:
 		AudioManager.play_sfx("horror")
-	# Spawn behind Operator Desk looking down the warnet aisle (-Z)
 	player.global_position = Vector3(1.85, 0.05, 5.45)
 	player.rotation_degrees.y = 0.0
 	_refresh_all()
@@ -128,7 +221,7 @@ func _on_target_changed(prompt: String) -> void:
 
 func _on_flashlight_changed(is_on: bool) -> void:
 	var state_txt := "NYALA" if is_on else "MATI"
-	controls_lbl.text = "[WASD] Jalan  ·  [Mouse/Panah] Lihat  ·  [F] Senter: %s  ·  [E] Interaksi  ·  [ESC] Kursor" % state_txt
+	controls_lbl.text = "[WASD] Jalan  ·  [Mouse/Panah] Lihat  ·  [F] Senter: %s  ·  [E] Interaksi  ·  [ESC] Jeda" % state_txt
 
 func _show_notification(text: String) -> void:
 	notif_lbl.text = text
@@ -142,7 +235,7 @@ func _pause_player(hide_post: bool = false) -> void:
 		horror_filter.visible = false
 
 func _resume_player() -> void:
-	horror_filter.visible = true
+	horror_filter.visible = SettingsManager.retro_shader_enabled
 	gameplay_hud.visible = true
 	player.set_active(true)
 

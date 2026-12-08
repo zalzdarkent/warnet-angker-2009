@@ -28,6 +28,10 @@ func _ready() -> void:
 	_base_cam_y = camera.position.y
 	if flashlight:
 		flashlight.visible = flashlight_on
+	mouse_sensitivity = SettingsManager.mouse_sensitivity
+	SettingsManager.settings_changed.connect(func():
+		mouse_sensitivity = SettingsManager.mouse_sensitivity
+	)
 
 func set_active(active: bool) -> void:
 	can_move = active
