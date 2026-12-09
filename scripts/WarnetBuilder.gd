@@ -440,7 +440,7 @@ func _build_room_shell() -> void:
 func _build_posters() -> void:
 	_add_sign_plate(self, Vector3(-4.97, 1.85, 4.6), 90.0, Vector2(0.95, 0.65), Color(0.11, 0.19, 0.30), "PAKET MALAM\n22:00 - 06:00\nRp 10.000", Color(0.98, 0.88, 0.35), 24)
 	_add_sign_plate(self, Vector3(4.97, 1.85, 3.2), -90.0, Vector2(0.85, 0.55), Color(0.25, 0.08, 0.08), "DILARANG MEROKOK\n& DOWNLOAD BERAT", Color(1.0, 0.82, 0.82), 22)
-	_add_sign_plate(self, Vector3(0.8, 1.9, -7.17), 0.0, Vector2(1.2, 0.65), Color(0.16, 0.15, 0.12), "PERINGATAN:\nJANGAN NYALAKAN PC 13\nHUBUNGI OPERATOR", Color(0.96, 0.32, 0.28), 22)
+	_add_sign_plate(self, Vector3(2.7, 1.9, -7.17), 0.0, Vector2(1.2, 0.65), Color(0.16, 0.15, 0.12), "PERINGATAN:\nJANGAN NYALAKAN PC 13\nHUBUNGI OPERATOR", Color(0.96, 0.32, 0.28), 22)
 
 func _build_operator_counter() -> void:
 	# Placed at x=2.0, z=4.3 rotated 180° so monitor faces operator at z=5.4 looking toward -Z aisle
@@ -655,7 +655,12 @@ func _build_back_room() -> void:
 	_add_wall_box(Vector3(-2.15, 0.55, -9.9), Vector3(0.6, 0.5, 0.6), wood)
 	_add_wall_box(Vector3(-2.2, 1.0, -10.72), Vector3(0.56, 0.56, 0.56), wood)
 	_add_wall_box(Vector3(2.3, 0.5, -11.2), Vector3(0.9, 1.0, 0.8), wood)
-	_add_wall_box(Vector3(-2.85, 1.4, -8.6), Vector3(0.45, 2.6, 1.6), wood)
+	# Shelving unit: two uprights and three boards
+	for sx in [-2.98, -2.72]:
+		_add_wall_box(Vector3(sx, 1.2, -8.6), Vector3(0.08, 2.4, 1.6), wood)
+	for sz in [-9.35, -8.6, -7.85]:
+		_add_wall_box(Vector3(-2.85, 0.35, sz), Vector3(0.5, 0.06, 1.5), wood)
+	_add_wall_box(Vector3(-2.85, 1.1, -9.3), Vector3(0.4, 0.34, 0.5), wood)
 
 	# Hanging bulb
 	var cable := MeshInstance3D.new()
@@ -687,7 +692,7 @@ func _build_back_room() -> void:
 	backroom_light.omni_range = 5.4
 	add_child(backroom_light)
 
-	_add_sign_plate(self, Vector3(0, 2.0, -7.19), 180.0, Vector2(0.7, 0.2), Color(0.08, 0.1, 0.12), "GUDANG / SERVER", Color(0.75, 0.85, 0.95), 22)
+	_add_sign_plate(self, Vector3(0, 3.08, -7.19), 0.0, Vector2(0.8, 0.22), Color(0.08, 0.1, 0.12), "GUDANG / SERVER", Color(0.75, 0.85, 0.95), 20)
 	_spawn_glb("bin", self, Vector3(2.45, 0.0, -7.85), 0.0)
 	_spawn_glb("pipe", self, Vector3(2.99, -3.4, 0.0), 180.0)
 
