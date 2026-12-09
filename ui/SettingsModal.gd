@@ -3,6 +3,7 @@ extends Control
 
 signal closed
 
+var _panel: PanelContainer
 var _vol_slider: HSlider
 var _vol_val: Label
 var _sens_slider: HSlider
@@ -18,94 +19,90 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.55)
+	bg.color = Color(0.005, 0.01, 0.02, 0.85)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_CENTER)
-	margin.offset_left = -250
-	margin.offset_top = -175
-	margin.offset_right = 250
-	margin.offset_bottom = 175
-	add_child(margin)
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.offset_left = -310
+	_panel.offset_top = -250
+	_panel.offset_right = 310
+	_panel.offset_bottom = 250
+	_panel.add_theme_stylebox_override("panel", UITheme.panel_box(UITheme.SURFACE, UITheme.BORDER, UITheme.R_LG, 28, 24))
+	add_child(_panel)
 
-	var window := PanelContainer.new()
-	window.add_theme_stylebox_override("panel", UITheme.bevel(UITheme.FACE, true, 2, 2))
-	margin.add_child(window)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_panel.add_child(v)
 
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 0)
-	window.add_child(root)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	head.add_child(UITheme.tag("PENGATURAN", UITheme.ACCENT))
+	head.add_child(UITheme.spacer(true))
+	var close_x := Button.new()
+	close_x.text = "✕"
+	close_x.focus_mode = Control.FOCUS_NONE
+	UITheme.button_variant(close_x, UITheme.ButtonVariant.GHOST)
+	close_x.pressed.connect(_save_and_close)
+	head.add_child(close_x)
 
-	var bar := UITheme.titlebar("Pengaturan")
-	root.add_child(bar)
-	(bar.get_node("Row/WinClose") as Button).pressed.connect(_save_and_close)
+	var title := UITheme.heading("SETEL SHIFT MALAM", UITheme.FS_XL, UITheme.TEXT)
+	v.add_child(title)
+	v.add_child(UITheme.divider())
 
-	var body := MarginContainer.new()
-	body.add_theme_constant_override("margin_left", 14)
-	body.add_theme_constant_override("margin_right", 14)
-	body.add_theme_constant_override("margin_top", 10)
-	body.add_theme_constant_override("margin_bottom", 12)
-	root.add_child(body)
+	v.add_child(UITheme.tag("AUDIO", UITheme.SUCCESS))
+	v.add_child(_slider_row("Volume master", true))
 
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	body.add_child(col)
+	v.add_child(UITheme.tag("KONTROL", UITheme.ACCENT))
+	v.add_child(_slider_row("Sensitivitas mouse", false))
 
-	col.add_child(UITheme.tag("AUDIO", UITheme.TEXT_DIM))
-	col.add_child(_slider_row("Volume suara", true))
-	col.add_child(UITheme.tag("KONTROL", UITheme.TEXT_DIM))
-	col.add_child(_slider_row("Sensitivitas mouse", false))
-	col.add_child(UITheme.divider(UITheme.BORDER, 4))
-
+	v.add_child(UITheme.tag("TAMPILAN", UITheme.AMBER))
 	_shader_chk = CheckButton.new()
 	_shader_chk.text = "Efek layar retro (dithering / CRT)"
-	UITheme.label_style(_shader_chk, UITheme.FS_MD, UITheme.BLACK)
+	_shader_chk.add_theme_font_size_override("font_size", UITheme.FS_MD)
 	_shader_chk.toggled.connect(func(on: bool) -> void:
 		SettingsManager.retro_shader_enabled = on
 		SettingsManager.save_settings()
 	)
-	col.add_child(_shader_chk)
+	v.add_child(_shader_chk)
 
 	_fs_chk = CheckButton.new()
 	_fs_chk.text = "Layar penuh (fullscreen)"
-	UITheme.label_style(_fs_chk, UITheme.FS_MD, UITheme.BLACK)
+	_fs_chk.add_theme_font_size_override("font_size", UITheme.FS_MD)
 	_fs_chk.toggled.connect(func(on: bool) -> void:
 		SettingsManager.fullscreen = on
 		SettingsManager.save_settings()
 	)
-	col.add_child(_fs_chk)
+	v.add_child(_fs_chk)
 
-	col.add_child(UITheme.spacer(false, true))
+	v.add_child(UITheme.spacer(false, true))
 
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_END
-	col.add_child(actions)
 	var save_btn := Button.new()
 	save_btn.text = "Simpan & Tutup"
-	save_btn.focus_mode = Control.FOCUS_NONE
-	save_btn.custom_minimum_size = Vector2(130, 28)
-	UITheme.style_button(save_btn, UITheme.FACE, UITheme.FACE_HI, UITheme.FACE_LO, UITheme.NAVY)
+	UITheme.button_variant(save_btn, UITheme.ButtonVariant.PRIMARY)
 	save_btn.pressed.connect(_save_and_close)
-	actions.add_child(save_btn)
+	v.add_child(save_btn)
 
 func _slider_row(title: String, is_volume: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 12)
 	var lbl := Label.new()
 	lbl.text = title
-	lbl.custom_minimum_size.x = 130
-	UITheme.label_style(lbl, UITheme.FS_MD, UITheme.BLACK)
+	lbl.custom_minimum_size.x = 170
+	UITheme.label_style(lbl, UITheme.FS_MD, UITheme.TEXT)
 	row.add_child(lbl)
 
 	var slider := HSlider.new()
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size.y = 20
+	slider.custom_minimum_size.y = 24
+	slider.add_theme_stylebox_override("slider", UITheme.panel_box(UITheme.SURFACE_3, UITheme.BORDER_SOFT, 3, 0, 3))
+	slider.add_theme_stylebox_override("grabber_area", UITheme.panel_box(UITheme.ACCENT_DEEP, UITheme.ACCENT, 3, 0, 3))
+	slider.add_theme_stylebox_override("grabber_area_highlight", UITheme.panel_box(UITheme.ACCENT, UITheme.ACCENT, 3, 0, 3))
 	row.add_child(slider)
 
 	var val := Label.new()
-	val.custom_minimum_size.x = 48
+	val.custom_minimum_size.x = 58
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UITheme.label_style(val, UITheme.FS_SM, UITheme.TEXT_MUTED)
 	row.add_child(val)
@@ -134,6 +131,7 @@ func open() -> void:
 	_shader_chk.set_pressed_no_signal(SettingsManager.retro_shader_enabled)
 	_fs_chk.set_pressed_no_signal(SettingsManager.fullscreen)
 	visible = true
+	UITheme.pop_in(_panel, 0.22)
 
 func _save_and_close() -> void:
 	AudioManager.play_sfx("click")

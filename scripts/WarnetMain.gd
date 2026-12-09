@@ -5,16 +5,16 @@ extends Node3D
 @onready var horror_filter: ColorRect = $PostProcessLayer/HorrorFilter
 @onready var gameplay_hud: Control = $HUD/GameplayHUD
 @onready var top_left_panel: PanelContainer = $HUD/GameplayHUD/TopLeftPanel
-@onready var chapter_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/TitleStrip/ChapterLabel
-@onready var title_strip: PanelContainer = $HUD/GameplayHUD/TopLeftPanel/VBox/TitleStrip
+@onready var chapter_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow/ChapterLabel
+@onready var night_money_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow/NightMoney
 @onready var hud_info: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/InfoLabel
-@onready var money_bar: ProgressBar = $HUD/GameplayHUD/TopLeftPanel/VBox/BarRow/MoneyBar
-@onready var money_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/BarRow/MoneyLabel
+@onready var money_bar: ProgressBar = $HUD/GameplayHUD/TopLeftPanel/VBox/MoneyBar
+@onready var money_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/MoneyLabel
 @onready var crosshair: ColorRect = $HUD/GameplayHUD/Crosshair
 @onready var prompt_panel: PanelContainer = $HUD/GameplayHUD/PromptPanel
 @onready var prompt_lbl: Label = $HUD/GameplayHUD/PromptPanel/PromptLabel
 @onready var notif_panel: PanelContainer = $HUD/GameplayHUD/NotifPanel
-@onready var notif_lbl: Label = $HUD/GameplayHUD/NotifPanel/NotifLabel
+@onready var notif_lbl: Label = $HUD/GameplayHUD/NotifPanel/NotifRow/NotifLabel
 @onready var controls_panel: PanelContainer = $HUD/GameplayHUD/ControlsPanel
 @onready var controls_lbl: Label = $HUD/GameplayHUD/ControlsPanel/ControlsLabel
 
@@ -101,17 +101,22 @@ func _notification(what: int) -> void:
 		_ask_leave("quit")
 
 func _style_hud() -> void:
-	top_left_panel.add_theme_stylebox_override("panel", UITheme.bevel(UITheme.FACE, true, 5, 5))
-	title_strip.add_theme_stylebox_override("panel", UITheme.flat_box(UITheme.NAVY, 6, 3))
-	prompt_panel.add_theme_stylebox_override("panel", UITheme.bevel(UITheme.FACE, true, 10, 6))
-	notif_panel.add_theme_stylebox_override("panel", UITheme.bevel(UITheme.FACE, true, 10, 6))
-	controls_panel.add_theme_stylebox_override("panel", UITheme.bevel(UITheme.FACE, true, 8, 4))
+	top_left_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(UITheme.SURFACE, 0.88), UITheme.BORDER, UITheme.R_MD, 16, 10))
+	prompt_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(UITheme.SURFACE, 0.94), Color(UITheme.ACCENT, 0.55), UITheme.R_MD, 18, 8))
+	notif_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color("#1A1305", 0.94), Color(UITheme.AMBER, 0.55), UITheme.R_MD, 18, 10))
+	controls_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(UITheme.BG, 0.78), UITheme.BORDER_SOFT, UITheme.R_MD, 14, 8))
 
-	money_bar.add_theme_stylebox_override("background", UITheme.field_box(0, 0))
-	money_bar.add_theme_stylebox_override("fill", UITheme.flat_box(UITheme.NAVY, 0, 0))
+	money_bar.add_theme_stylebox_override("background", UITheme.panel_box(UITheme.SURFACE_3, UITheme.BORDER_SOFT, 3, 0, 3))
+	money_bar.add_theme_stylebox_override("fill", UITheme.panel_box(UITheme.SUCCESS, UITheme.SUCCESS, 3, 0, 3))
 
 	prompt_panel.visible = false
+	prompt_panel.modulate.a = 1.0
 	notif_panel.visible = false
+	notif_panel.modulate.a = 1.0
 
 func _apply_visual_settings() -> void:
 	if not operator_os.visible and not ending_ui.visible:
@@ -122,7 +127,9 @@ func _process(delta: float) -> void:
 		_notif_timer -= delta
 		if _notif_timer <= 0.0:
 			_notif_timer = -1.0
-			notif_panel.visible = false
+			var t := create_tween()
+			t.tween_property(notif_panel, "modulate:a", 0.0, 0.18)
+			t.tween_callback(func() -> void: notif_panel.visible = false)
 
 	if GameState.current_night == 4 and not ending_ui.visible and not pause_menu.visible:
 		_heartbeat_timer += delta
@@ -214,10 +221,10 @@ func _refresh_all() -> void:
 	else:
 		objective = "Layani pelanggan di bilik, cek History/mIRC, lalu Billing di PC Operator."
 
-	chapter_lbl.text = "%s - %s" % [str(cfg.get("chapter", "")).to_upper(), str(cfg.get("title", ""))]
+	chapter_lbl.text = str(cfg.get("chapter", "")).to_upper()
+	night_money_lbl.text = _rupiah(GameState.night_money)
 	hud_info.text = objective
-	money_lbl.text = ("TARGET: %s" % _rupiah(GameState.target_money)) if GameState.target_money > 0 else "TANPA TARGET"
-	money_lbl.text += "   (%s)" % _rupiah(GameState.night_money)
+	money_lbl.text = ("TARGET: %s" % _rupiah(GameState.target_money)) if GameState.target_money > 0 else "TANPA TARGET BILLING"
 	var ratio := 1.0 if GameState.target_money <= 0 else clampf(float(GameState.night_money) / float(GameState.target_money), 0.0, 1.0)
 	money_bar.value = ratio * 100.0
 
@@ -235,11 +242,20 @@ func _rupiah(amount: int) -> String:
 func _on_target_changed(prompt: String) -> void:
 	if prompt == "":
 		prompt_panel.visible = false
-		crosshair.color = Color(1, 1, 1, 0.8)
+		crosshair.color = Color(1, 1, 1, 0.72)
+		crosshair.scale = Vector2.ONE
 	else:
 		prompt_lbl.text = prompt
-		prompt_panel.visible = true
-		crosshair.color = UITheme.AMBER
+		crosshair.color = UITheme.ACCENT
+		crosshair.scale = Vector2(1.5, 1.5)
+		if not prompt_panel.visible:
+			prompt_panel.visible = true
+			prompt_panel.modulate.a = 0.0
+			prompt_panel.pivot_offset = prompt_panel.size * 0.5
+			prompt_panel.scale = Vector2(0.97, 0.97)
+			var t := create_tween().set_parallel(true)
+			t.tween_property(prompt_panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(prompt_panel, "modulate:a", 1.0, 0.12)
 
 func _on_flashlight_changed(is_on: bool) -> void:
 	var state_txt := "NYALA" if is_on else "MATI"
@@ -248,7 +264,11 @@ func _on_flashlight_changed(is_on: bool) -> void:
 func _show_notification(text: String) -> void:
 	notif_lbl.text = text
 	_notif_timer = 5.0
-	notif_panel.visible = true
+	if not notif_panel.visible:
+		notif_panel.visible = true
+		notif_panel.modulate.a = 0.0
+		var t := create_tween()
+		t.tween_property(notif_panel, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _pause_player(hide_post: bool = false) -> void:
 	player.set_active(false)

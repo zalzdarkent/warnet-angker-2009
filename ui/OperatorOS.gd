@@ -44,7 +44,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var desktop := ColorRect.new()
-	desktop.color = UITheme.DESKTOP
+	desktop.color = RetroTheme.DESKTOP
 	desktop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(desktop)
 
@@ -57,14 +57,14 @@ func _build_ui() -> void:
 	add_child(margin)
 
 	_window = PanelContainer.new()
-	_window.add_theme_stylebox_override("panel", UITheme.bevel(UITheme.FACE, true, 2, 2))
+	_window.add_theme_stylebox_override("panel", RetroTheme.bevel(RetroTheme.FACE, true, 2, 2))
 	margin.add_child(_window)
 
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 0)
 	_window.add_child(root)
 
-	var bar := UITheme.titlebar("JAYA-BILLING 2009  -  Operator Terminal")
+	var bar := RetroTheme.titlebar("JAYA-BILLING 2009  -  Operator Terminal")
 	root.add_child(bar)
 	(bar.get_node("Row/WinClose") as Button).pressed.connect(_on_close)
 
@@ -73,7 +73,7 @@ func _build_ui() -> void:
 	menu_margin.add_theme_constant_override("margin_top", 4)
 	menu_margin.add_theme_constant_override("margin_bottom", 2)
 	root.add_child(menu_margin)
-	menu_margin.add_child(UITheme.menubar())
+	menu_margin.add_child(RetroTheme.menubar())
 
 	# Tab strip + shift action
 	var tab_row := HBoxContainer.new()
@@ -97,13 +97,13 @@ func _build_ui() -> void:
 		tab_row.add_child(btn)
 		_tabs[key] = btn
 
-	tab_row.add_child(UITheme.spacer(true))
+	tab_row.add_child(RetroTheme.spacer(true))
 
 	_end_shift_btn = Button.new()
 	_end_shift_btn.text = "TUTUP SHIFT >>"
 	_end_shift_btn.focus_mode = Control.FOCUS_NONE
 	_end_shift_btn.custom_minimum_size.y = 24
-	UITheme.style_button(_end_shift_btn, UITheme.FACE, UITheme.FACE_HI, UITheme.FACE_LO, UITheme.SUCCESS)
+	RetroTheme.style_button(_end_shift_btn, RetroTheme.FACE, RetroTheme.FACE_HI, RetroTheme.FACE_LO, RetroTheme.SUCCESS)
 	_end_shift_btn.pressed.connect(_on_end_shift)
 	tab_row.add_child(_end_shift_btn)
 
@@ -139,14 +139,14 @@ func _build_ui() -> void:
 	root.add_child(status_margin)
 	status_margin.add_child(status)
 
-	_status_night = UITheme.status_segment("", true)
+	_status_night = RetroTheme.status_segment("", true)
 	status.add_child(_status_night)
 	_connection = _status_night.get_child(0) as Label
-	UITheme.label_style(_connection, UITheme.FS_SM, UITheme.BLACK)
+	RetroTheme.label_style(_connection, RetroTheme.FS_SM, RetroTheme.BLACK)
 
-	_status_money = UITheme.status_segment("KAS Rp 0 / Rp 0", true)
+	_status_money = RetroTheme.status_segment("KAS Rp 0 / Rp 0", true)
 	status.add_child(_status_money)
-	_status_session = UITheme.status_segment("SESI #13", false)
+	_status_session = RetroTheme.status_segment("SESI #13", false)
 	status.add_child(_status_session)
 
 	_show_page("billing")
@@ -169,14 +169,14 @@ func _build_billing() -> Control:
 	page.add_child(head)
 	var title := Label.new()
 	title.text = "Billing Pelanggan"
-	UITheme.label_style(title, UITheme.FS_LG, UITheme.BLACK, true)
+	RetroTheme.label_style(title, RetroTheme.FS_LG, RetroTheme.BLACK, true)
 	head.add_child(title)
-	head.add_child(UITheme.spacer(true))
-	head.add_child(UITheme.chip("klik Proses Billing untuk menagih", UITheme.TEXT_MUTED))
+	head.add_child(RetroTheme.spacer(true))
+	head.add_child(RetroTheme.chip("klik Proses Billing untuk menagih", RetroTheme.TEXT_MUTED))
 
 	var field := PanelContainer.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_theme_stylebox_override("panel", UITheme.field_box(0, 0))
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(0, 0))
 	page.add_child(field)
 
 	var scroll := ScrollContainer.new()
@@ -194,23 +194,23 @@ func _build_mirc() -> Control:
 
 	var field := PanelContainer.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_theme_stylebox_override("panel", UITheme.field_box(0, 0))
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(0, 0))
 	page.add_child(field)
 
 	_mirc_log = RichTextLabel.new()
 	_mirc_log.bbcode_enabled = true
 	_mirc_log.scroll_following = true
-	_mirc_log.add_theme_font_override("normal_font", UITheme.mono_font())
-	_mirc_log.add_theme_font_size_override("normal_font_size", UITheme.FS_MD)
+	_mirc_log.add_theme_font_override("normal_font", RetroTheme.mono_font())
+	_mirc_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
 	_mirc_log.add_theme_color_override("default_color", Color("#00FF66"))
 	var term_bg := PanelContainer.new()
-	term_bg.add_theme_stylebox_override("panel", UITheme.flat_box(Color("#000000"), 8, 6))
+	term_bg.add_theme_stylebox_override("panel", RetroTheme.flat_box(Color("#000000"), 8, 6))
 	field.add_child(term_bg)
 	term_bg.add_child(_mirc_log)
 
 	var replies_label := Label.new()
 	replies_label.text = "Balas:"
-	UITheme.label_style(replies_label, UITheme.FS_SM, UITheme.BLACK, true)
+	RetroTheme.label_style(replies_label, RetroTheme.FS_SM, RetroTheme.BLACK, true)
 	page.add_child(replies_label)
 
 	var rep_scroll := ScrollContainer.new()
@@ -227,13 +227,13 @@ func _build_history() -> Control:
 	var page := VBoxContainer.new()
 	var field := PanelContainer.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_theme_stylebox_override("panel", UITheme.field_box(8, 6))
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(8, 6))
 	page.add_child(field)
 	_history_log = RichTextLabel.new()
 	_history_log.bbcode_enabled = true
-	_history_log.add_theme_font_override("normal_font", UITheme.mono_font())
-	_history_log.add_theme_font_size_override("normal_font_size", UITheme.FS_MD)
-	_history_log.add_theme_color_override("default_color", UITheme.BLACK)
+	_history_log.add_theme_font_override("normal_font", RetroTheme.mono_font())
+	_history_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
+	_history_log.add_theme_color_override("default_color", RetroTheme.BLACK)
 	field.add_child(_history_log)
 	return page
 
@@ -260,20 +260,20 @@ func _build_cctv() -> Control:
 
 	var screen := PanelContainer.new()
 	screen.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	screen.add_theme_stylebox_override("panel", UITheme.flat_box(Color("#000000"), 10, 8))
+	screen.add_theme_stylebox_override("panel", RetroTheme.flat_box(Color("#000000"), 10, 8))
 	page.add_child(screen)
 
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	screen.add_child(v)
 	_cctv_title = Label.new()
-	UITheme.label_style(_cctv_title, UITheme.FS_SM, Color("#00FF66"), true)
+	RetroTheme.label_style(_cctv_title, RetroTheme.FS_SM, Color("#00FF66"), true)
 	v.add_child(_cctv_title)
 	_cctv_label = Label.new()
 	_cctv_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_cctv_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_cctv_label.add_theme_font_override("font", UITheme.mono_font())
-	UITheme.label_style(_cctv_label, UITheme.FS_MD, Color("#00FF66"))
+	_cctv_label.add_theme_font_override("font", RetroTheme.mono_font())
+	RetroTheme.label_style(_cctv_label, RetroTheme.FS_MD, Color("#00FF66"))
 	v.add_child(_cctv_label)
 	return page
 
@@ -281,13 +281,13 @@ func _build_clues() -> Control:
 	var page := VBoxContainer.new()
 	var field := PanelContainer.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_theme_stylebox_override("panel", UITheme.field_box(10, 8))
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(10, 8))
 	page.add_child(field)
 	_clues_log = RichTextLabel.new()
 	_clues_log.bbcode_enabled = true
-	_clues_log.add_theme_font_override("normal_font", UITheme.ui_font())
-	_clues_log.add_theme_font_size_override("normal_font_size", UITheme.FS_MD)
-	_clues_log.add_theme_color_override("default_color", UITheme.BLACK)
+	_clues_log.add_theme_font_override("normal_font", RetroTheme.ui_font())
+	_clues_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
+	_clues_log.add_theme_color_override("default_color", RetroTheme.BLACK)
 	field.add_child(_clues_log)
 	return page
 
@@ -295,13 +295,13 @@ func _build_case() -> Control:
 	var page := VBoxContainer.new()
 	var field := PanelContainer.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_theme_stylebox_override("panel", UITheme.field_box(10, 8))
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(10, 8))
 	page.add_child(field)
 	_case_log = RichTextLabel.new()
 	_case_log.bbcode_enabled = true
-	_case_log.add_theme_font_override("normal_font", UITheme.ui_font())
-	_case_log.add_theme_font_size_override("normal_font_size", UITheme.FS_MD)
-	_case_log.add_theme_color_override("default_color", UITheme.BLACK)
+	_case_log.add_theme_font_override("normal_font", RetroTheme.ui_font())
+	_case_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
+	_case_log.add_theme_color_override("default_color", RetroTheme.BLACK)
 	field.add_child(_case_log)
 	return page
 
@@ -320,18 +320,18 @@ func _style_tab(btn: Button, active: bool) -> void:
 	var pad_h := 12
 	var pad_v := 5
 	if active:
-		var normal := UITheme.bevel(UITheme.FACE_HI, true, pad_h, pad_v)
+		var normal := RetroTheme.bevel(RetroTheme.FACE_HI, true, pad_h, pad_v)
 		btn.add_theme_stylebox_override("normal", normal)
 		btn.add_theme_stylebox_override("hover", normal)
 		btn.add_theme_stylebox_override("pressed", normal)
 		btn.add_theme_stylebox_override("focus", normal)
-		btn.add_theme_color_override("font_color", UITheme.BLACK)
-		btn.add_theme_color_override("font_hover_color", UITheme.BLACK)
-		btn.add_theme_color_override("font_pressed_color", UITheme.BLACK)
+		btn.add_theme_color_override("font_color", RetroTheme.BLACK)
+		btn.add_theme_color_override("font_hover_color", RetroTheme.BLACK)
+		btn.add_theme_color_override("font_pressed_color", RetroTheme.BLACK)
 	else:
-		UITheme.style_button(btn, UITheme.FACE, UITheme.FACE_HI, UITheme.FACE_LO, UITheme.BLACK, 0, pad_h, pad_v)
-	btn.add_theme_font_override("font", UITheme.ui_font())
-	btn.add_theme_font_size_override("font_size", UITheme.FS_MD)
+		RetroTheme.style_button(btn, RetroTheme.FACE, RetroTheme.FACE_HI, RetroTheme.FACE_LO, RetroTheme.BLACK, 0, pad_h, pad_v)
+	btn.add_theme_font_override("font", RetroTheme.ui_font())
+	btn.add_theme_font_size_override("font_size", RetroTheme.FS_MD)
 
 # ---------------------------------------------------------------------------
 # Refresh
@@ -343,13 +343,13 @@ func refresh() -> void:
 	var cfg: Dictionary = NightData.get_night_config(GameState.current_night)
 	var clocks := ["23:10", "01:15", "02:40", "??:??", "23:45"]
 	var state := "KONEKSI: OK"
-	var state_col := UITheme.BLACK
+	var state_col := RetroTheme.BLACK
 	if GameState.power_out:
 		state = "LISTRIK PADAM"
-		state_col = UITheme.DANGER
+		state_col = RetroTheme.DANGER
 	elif GameState.router_broken:
 		state = "KONEKSI PUTUS"
-		state_col = UITheme.DANGER
+		state_col = RetroTheme.DANGER
 	_connection.text = "%s  |  %s WIB  |  %s" % [
 		str(cfg.get("chapter", "")), clocks[clampi(GameState.current_night - 1, 0, 4)], state
 	]
@@ -373,13 +373,13 @@ func _refresh_billing() -> void:
 	if GameState.router_broken or GameState.power_out:
 		var warn := Label.new()
 		warn.text = "  ! Perbaiki router / listrik dulu sebelum memproses billing."
-		UITheme.label_style(warn, UITheme.FS_MD, UITheme.DANGER, true)
+		RetroTheme.label_style(warn, RetroTheme.FS_MD, RetroTheme.DANGER, true)
 		_billing_list.add_child(_row_wrap(warn))
 
 	if GameState.customers.is_empty():
 		var info := Label.new()
 		info.text = "  Tidak ada pelanggan. Jalan ke PC 13 di pojok belakang dan tekan [E]."
-		UITheme.label_style(info, UITheme.FS_MD, UITheme.BLACK)
+		RetroTheme.label_style(info, RetroTheme.FS_MD, RetroTheme.BLACK)
 		_billing_list.add_child(_row_wrap(info))
 		return
 
@@ -388,14 +388,14 @@ func _refresh_billing() -> void:
 	for pair in [["PC", 52], ["NAMA PELANGGAN", 0], ["TAGIHAN", 100], ["STATUS", 120]]:
 		var l := Label.new()
 		l.text = pair[0]
-		UITheme.label_style(l, UITheme.FS_XS, UITheme.TEXT_DIM, true)
+		RetroTheme.label_style(l, RetroTheme.FS_XS, RetroTheme.TEXT_DIM, true)
 		if pair[0] == "PC" or pair[0] == "TAGIHAN" or pair[0] == "STATUS":
 			l.custom_minimum_size.x = pair[1]
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if pair[0] != "PC" else HORIZONTAL_ALIGNMENT_LEFT
 		else:
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		header.add_child(l)
-	header.add_child(UITheme.spacer(false, false))
+	header.add_child(RetroTheme.spacer(false, false))
 	var spacer_btn := Control.new()
 	spacer_btn.custom_minimum_size.x = 118
 	header.add_child(spacer_btn)
@@ -413,34 +413,34 @@ func _refresh_billing() -> void:
 		var pc_lbl := Label.new()
 		pc_lbl.text = "%02d" % int(c["pc"])
 		pc_lbl.custom_minimum_size.x = 52
-		UITheme.label_style(pc_lbl, UITheme.FS_MD, UITheme.BLACK)
+		RetroTheme.label_style(pc_lbl, RetroTheme.FS_MD, RetroTheme.BLACK)
 		row.add_child(pc_lbl)
 
 		var name_lbl := Label.new()
 		name_lbl.text = str(c["name"])
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UITheme.label_style(name_lbl, UITheme.FS_MD, UITheme.BLACK, true)
+		RetroTheme.label_style(name_lbl, RetroTheme.FS_MD, RetroTheme.BLACK, true)
 		row.add_child(name_lbl)
 
 		var fee_lbl := Label.new()
 		fee_lbl.text = _rupiah(int(c["fee"]))
 		fee_lbl.custom_minimum_size.x = 100
 		fee_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		UITheme.label_style(fee_lbl, UITheme.FS_MD, UITheme.BLACK)
+		RetroTheme.label_style(fee_lbl, RetroTheme.FS_MD, RetroTheme.BLACK)
 		row.add_child(fee_lbl)
 
 		var status := "LUNAS"
-		var col := UITheme.SUCCESS
+		var col := RetroTheme.SUCCESS
 		if not is_billed and not is_repaired:
 			status = "PC RUSAK"
-			col = UITheme.AMBER
+			col = RetroTheme.AMBER
 		elif not is_billed:
 			status = "SIAP TAGIH"
-			col = UITheme.NAVY
+			col = RetroTheme.NAVY
 		var status_lbl := Label.new()
 		status_lbl.text = status
 		status_lbl.custom_minimum_size.x = 120
-		UITheme.label_style(status_lbl, UITheme.FS_SM, col, true)
+		RetroTheme.label_style(status_lbl, RetroTheme.FS_SM, col, true)
 		row.add_child(status_lbl)
 
 		var btn := Button.new()
@@ -448,7 +448,7 @@ func _refresh_billing() -> void:
 		btn.custom_minimum_size.x = 118
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.disabled = is_billed or not is_repaired or GameState.router_broken or GameState.power_out
-		UITheme.style_button(btn)
+		RetroTheme.style_button(btn)
 		var cid: String = c["id"]
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click")
@@ -463,13 +463,13 @@ func _refresh_billing() -> void:
 
 func _row_wrap(row: Control) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UITheme.flat_box(UITheme.WHITE, 8, 5))
+	p.add_theme_stylebox_override("panel", RetroTheme.flat_box(RetroTheme.WHITE, 8, 5))
 	p.add_child(row)
 	return p
 
 func _separator() -> ColorRect:
 	var c := ColorRect.new()
-	c.color = UITheme.FACE
+	c.color = RetroTheme.FACE
 	c.custom_minimum_size.y = 1
 	return c
 
@@ -495,7 +495,7 @@ func _refresh_mirc() -> void:
 		btn.text = str(r.get("label", r.get("text", "Balas")))
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_NONE
-		UITheme.style_button(btn, UITheme.FACE, UITheme.FACE_HI, UITheme.FACE_LO, UITheme.BLACK, 0, 8, 4)
+		RetroTheme.style_button(btn, RetroTheme.FACE, RetroTheme.FACE_HI, RetroTheme.FACE_LO, RetroTheme.BLACK, 0, 8, 4)
 		var msg := str(r.get("text", ""))
 		var resp := str(r.get("response", ""))
 		btn.pressed.connect(func() -> void: _send_mirc_reply(msg, resp))
@@ -525,9 +525,9 @@ func _refresh_cctv() -> void:
 	for i in range(_cctv_buttons.size()):
 		var b := _cctv_buttons[i]
 		if i == _cctv_idx:
-			UITheme.style_button(b, UITheme.FACE_HI, UITheme.FACE_HI, UITheme.FACE_HI, UITheme.NAVY)
+			RetroTheme.style_button(b, RetroTheme.FACE_HI, RetroTheme.FACE_HI, RetroTheme.FACE_HI, RetroTheme.NAVY)
 		else:
-			UITheme.style_button(b)
+			RetroTheme.style_button(b)
 
 func _refresh_clues(cfg: Dictionary) -> void:
 	var txt := "[b]BUKTI & FRAGMEN MEMORI[/b]\n\n"
