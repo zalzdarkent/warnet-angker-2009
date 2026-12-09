@@ -786,42 +786,39 @@ def build_water_dispenser():
 
 
 def build_desk_fan():
-    """Small desk fan; the FanBlades node is a separate pivot Godot can spin."""
+    """Desk fan with base, pole, motor, rotor and a connected cage, facing -Y."""
     s3d.empty_scene()
     s3d.units("mm")
     import math
 
     base = _mat(s3d.cylinder("fan_base", 260, 40), "plastic", color="#1f242b", roughness=0.55)
-    pole = _mat(s3d.cylinder("fan_pole", 34, 320), "painted_metal", color="#2b3038", roughness=0.45)
-    s3d.at(pole, z=40)
-    motor = _mat(s3d.cylinder("fan_motor", 150, 130), "plastic", color="#252a32", roughness=0.5)
-    s3d.at(motor, rx=-90, z=360)
+    pole = _mat(s3d.cylinder("fan_pole", 36, 340), "painted_metal", color="#2b3038", roughness=0.45)
+    s3d.at(pole, z=34)
+    motor = _mat(s3d.cylinder("fan_motor", 150, 120), "plastic", color="#252a32", roughness=0.5)
+    s3d.at(motor, rx=90, y=40, z=380)
 
-    # Rotor centred on its own axis, then turned to face -Y.
-    hub = _mat(s3d.cylinder("fan_hub", 74, 60), "chrome", color="#c7ccd4", roughness=0.2, metallic=0.9)
-    s3d.at(hub, z=-30)
+    hub = _mat(s3d.cylinder("fan_hub", 74, 70), "chrome", color="#c7ccd4", roughness=0.2, metallic=0.9)
+    s3d.at(hub, rx=90, y=-20, z=380)
     blades = []
     for i in range(3):
         a = math.radians(i * 120)
-        blade = _mat(s3d.box(f"blade_{i}", 68, 150, 7), "plastic", color="#aeb6c2", roughness=0.35)
-        s3d.at(blade, x=math.cos(a) * 78, y=math.sin(a) * 78, z=-3, rz=math.degrees(a) - 90)
+        blade = _mat(s3d.box(f"blade_{i}", 62, 8, 150), "plastic", color="#aeb6c2", roughness=0.35)
+        s3d.at(blade, x=math.cos(a) * 78, y=-30, z=380 + math.sin(a) * 78, ry=math.degrees(a))
         blades.append(blade)
     rotor = s3d.group("FanBlades", s3d.join(hub, *blades))
-    s3d.at(rotor, rx=90, y=-40, z=360)
 
-    # Guard: outer band from the motor to the front ring + joined front grille.
-    band = _mat(s3d.tube("fan_band", 400, 386, 210), "painted_metal", color="#6b7280", roughness=0.4, metallic=0.6)
-    s3d.at(band, rx=90, y=10, z=360)
-    ring = _mat(s3d.torus("guard_ring", 380, 7), "steel", color="#7b828c", roughness=0.35, metallic=0.8)
-    s3d.at(ring, rx=90, y=-196, z=360)
+    band = _mat(s3d.tube("fan_band", 402, 386, 150), "painted_metal", color="#6b7280", roughness=0.4, metallic=0.6)
+    s3d.at(band, rx=90, y=-35, z=380)
+    ring = _mat(s3d.torus("guard_ring", 380, 8), "steel", color="#7b828c", roughness=0.35, metallic=0.8)
+    s3d.at(ring, rx=90, y=-110, z=380)
     spokes = []
     for i in range(8):
         a = math.radians(i * 45)
-        sp = _mat(s3d.box(f"spoke_{i}", 6, 5, 170), "steel", color="#7b828c", roughness=0.35, metallic=0.8)
-        s3d.at(sp, x=math.cos(a) * 20, y=-198.5, z=360 + math.sin(a) * 20, ry=90 - math.degrees(a))
+        sp = _mat(s3d.box(f"spoke_{i}", 6, 5, 96), "steel", color="#7b828c", roughness=0.35, metallic=0.8)
+        s3d.at(sp, x=math.cos(a) * 72, y=-108, z=380 + math.sin(a) * 72, ry=math.degrees(a))
         spokes.append(sp)
-    badge = _mat(s3d.cylinder("fan_badge", 64, 14), "chrome", color="#d0d5dc", roughness=0.2, metallic=0.9)
-    s3d.at(badge, rx=90, y=-184, z=360)
+    badge = _mat(s3d.cylinder("fan_badge", 64, 12), "chrome", color="#d0d5dc", roughness=0.2, metallic=0.9)
+    s3d.at(badge, rx=90, y=-114, z=380)
     guard = s3d.join(ring, *spokes, badge)
 
     return s3d.assembly("DeskFan", base, pole, motor, rotor, band, guard)

@@ -382,27 +382,24 @@ func _add_interact_box(parent: Node3D, pos: Vector3, size: Vector3, interact_id:
 	parent.add_child(inter)
 	return inter
 
-func _add_sign_plate(parent: Node3D, pos: Vector3, rot_y_deg: float, size: Vector2, bg_col: Color, txt: String, txt_col: Color, font_px: int = 28) -> void:
+func _add_sign_plate(parent: Node3D, pos: Vector3, rot_y_deg: float, _size: Vector2, _bg_col: Color, txt: String, txt_col: Color, font_px: int = 28) -> void:
+	# Painted lettering: no backing plate, shaded so it reads as part of the surface.
 	var holder := Node3D.new()
 	holder.position = pos
 	holder.rotation_degrees.y = rot_y_deg
 	parent.add_child(holder)
 
-	var plate := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(size.x, size.y, 0.015)
-	plate.mesh = bm
-	plate.material_override = _make_mat(bg_col, 0.65)
-	holder.add_child(plate)
-
 	var lbl := Label3D.new()
 	lbl.text = txt
-	lbl.position = Vector3(0, 0, 0.012)
+	lbl.position = Vector3(0, 0, -0.008)
 	lbl.modulate = txt_col
 	lbl.font_size = font_px
-	lbl.pixel_size = 0.0045
+	lbl.pixel_size = 0.0038
+	lbl.shaded = true
 	lbl.double_sided = false
 	lbl.no_depth_test = false
+	lbl.outline_size = 0
+	lbl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	holder.add_child(lbl)
 
 func _build_room_shell() -> void:
@@ -439,7 +436,7 @@ func _build_room_shell() -> void:
 
 func _build_posters() -> void:
 	_add_sign_plate(self, Vector3(-4.97, 1.85, 4.6), 90.0, Vector2(0.95, 0.65), Color(0.11, 0.19, 0.30), "PAKET MALAM\n22:00 - 06:00\nRp 10.000", Color(0.98, 0.88, 0.35), 24)
-	_add_sign_plate(self, Vector3(4.97, 1.85, 3.2), -90.0, Vector2(0.85, 0.55), Color(0.25, 0.08, 0.08), "DILARANG MEROKOK\n& DOWNLOAD BERAT", Color(1.0, 0.82, 0.82), 22)
+	_add_sign_plate(self, Vector3(4.97, 1.85, 3.2), -90.0, Vector2(0.85, 0.55), Color(0.25, 0.08, 0.08), "DILARANG MEROKOK\n& DOWNLOAD BERAT", Color(0.55, 0.10, 0.10), 22)
 	_add_sign_plate(self, Vector3(2.7, 1.9, -7.17), 0.0, Vector2(1.2, 0.65), Color(0.16, 0.15, 0.12), "PERINGATAN:\nJANGAN NYALAKAN PC 13\nHUBUNGI OPERATOR", Color(0.96, 0.32, 0.28), 22)
 
 func _build_operator_counter() -> void:
@@ -766,7 +763,7 @@ func _build_set_dressing() -> void:
 	# a desk fan on the counter and a wall clock frozen at 23:45.
 	_spawn_glb("snack", self, Vector3(-4.55, 0.0, 6.2), -90.0)
 	_spawn_glb("dispenser", self, Vector3(4.55, 0.0, 6.3), 180.0)
-	var fan: Node3D = _spawn_glb("fan", self, Vector3(1.9, 0.9, 3.88), 12.0)
+	var fan: Node3D = _spawn_glb("fan", self, Vector3(1.32, 0.9, 4.52), 12.0)
 	fan_blades = fan.find_child("FanBlades", true, false) as Node3D
 	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.6, 7.17), 180.0)
 	clock_minute_hand = clock.find_child("ClockMinuteHand", true, false) as Node3D
