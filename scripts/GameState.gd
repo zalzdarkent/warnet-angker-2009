@@ -23,6 +23,8 @@ var customer_progress: Dictionary = {}
 var router_broken: bool = false
 var power_out: bool = false
 var collected_clues: Array[String] = []
+# Optional exploration clues: [{id, title, text, night}]
+var memory_fragments: Array = []
 var mirc_messages: Array = []
 var cctv_note: String = ""
 var shift_ready_to_end: bool = false
@@ -35,6 +37,7 @@ func start_new_game() -> void:
 	current_night = 1
 	money = 0
 	collected_clues.clear()
+	memory_fragments.clear()
 	has_saved_pose = false
 	load_night(1)
 
@@ -77,6 +80,20 @@ func mark_talked(customer_id: String) -> void:
 		customer_progress[customer_id]["talked"] = true
 		save_game()
 		emit_signal("state_changed")
+
+func has_fragment(frag_id: String) -> bool:
+	for f in memory_fragments:
+		if str(f.get("id", "")) == frag_id:
+			return true
+	return false
+
+func add_memory_fragment(frag: Dictionary) -> void:
+	if has_fragment(str(frag.get("id", ""))):
+		return
+	memory_fragments.append(frag.duplicate(true))
+	emit_signal("notification_pushed", "Fragmen memori tersimpan: " + str(frag.get("title", "")))
+	save_game()
+	emit_signal("state_changed")
 
 func mark_repaired(target_id: String) -> void:
 	if target_id == "router":
@@ -157,6 +174,7 @@ func save_game() -> void:
 		"router_broken": router_broken,
 		"power_out": power_out,
 		"collected_clues": collected_clues,
+		"memory_fragments": memory_fragments,
 		"mirc_messages": mirc_messages,
 		"shift_ready_to_end": shift_ready_to_end,
 		"has_saved_pose": has_saved_pose,
@@ -227,6 +245,11 @@ func load_saved_game() -> bool:
 	collected_clues.clear()
 	for cl in data.get("collected_clues", []):
 		collected_clues.append(str(cl))
+
+	memory_fragments.clear()
+	for frag in data.get("memory_fragments", []):
+		if typeof(frag) == TYPE_DICTIONARY:
+			memory_fragments.append(frag)
 
 	var saved_mirc: Variant = data.get("mirc_messages", [])
 	if typeof(saved_mirc) == TYPE_ARRAY and not (saved_mirc as Array).is_empty():

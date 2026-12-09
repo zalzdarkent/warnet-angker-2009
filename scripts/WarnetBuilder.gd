@@ -13,6 +13,10 @@ var pc13_seal_group: Node3D
 var pc_screen_mats: Dictionary = {}
 var pc_screen_lights: Dictionary = {}
 var customer_nodes: Dictionary = {}
+var fan_blades: Node3D
+var clock_minute_hand: Node3D
+var _mem_roots: Dictionary = {}
+var _anim_time: float = 0.0
 
 var _flicker_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -27,6 +31,10 @@ const SCENE_PATHS := {
 	"breaker": "res://models/breaker_box.glb",
 	"lamp": "res://models/ceiling_lamp.glb",
 	"cctv": "res://models/cctv_cam.glb",
+	"snack": "res://models/snack_rack.glb",
+	"dispenser": "res://models/water_dispenser.glb",
+	"fan": "res://models/desk_fan.glb",
+	"clock": "res://models/wall_clock.glb",
 }
 
 var _packed_models: Dictionary = {}
@@ -43,8 +51,24 @@ func _ready() -> void:
 	_build_pc13()
 	_build_utility_props()
 	_build_ceiling_and_cctv()
+	_build_set_dressing()
+	_build_memory_fragments()
 
 func _process(delta: float) -> void:
+	_anim_time += delta
+	if fan_blades:
+		fan_blades.rotate_object_local(Vector3(0, 0, 1), delta * TAU * 2.2)
+	if clock_minute_hand:
+		clock_minute_hand.rotate_object_local(Vector3(0, 0, 1), -delta * 0.08)
+	for pc_num in customer_nodes.keys():
+		var npc: Node3D = customer_nodes[pc_num]
+		if npc.visible:
+			npc.position.y = sin(_anim_time * 1.7 + float(pc_num)) * 0.005
+	for fid in _mem_roots.keys():
+		var marker: Node3D = _mem_roots[fid]
+		if is_instance_valid(marker):
+			marker.position.y = marker.get_meta("base_y", marker.position.y) + sin(_anim_time * 2.0) * 0.02
+
 	if flicker_light == null or GameState.power_out:
 		return
 	_flicker_timer -= delta
@@ -410,11 +434,62 @@ func _build_ceiling_and_cctv() -> void:
 		ceiling_lights.append(l)
 		if i == 2:
 			flicker_light = l
+			l.shadow_enabled = true
 			_collect_emissive_mats(l_inst, flicker_tube_mats)
 
 	# Security cameras in corners
 	_spawn_glb("cctv", self, Vector3(-4.65, 2.9, 6.75), -135.0)
 	_spawn_glb("cctv", self, Vector3(4.65, 2.9, -6.75), 35.0)
+
+func _build_set_dressing() -> void:
+	# 2009 warnet dressing: snack rack and water dispenser near the entrance,
+	# a desk fan on the counter and a wall clock frozen at 23:45.
+	_spawn_glb("snack", self, Vector3(-4.55, 0.0, 6.2), -90.0)
+	_spawn_glb("dispenser", self, Vector3(4.55, 0.0, 6.3), 180.0)
+	var fan: Node3D = _spawn_glb("fan", self, Vector3(1.9, 0.9, 3.88), 12.0)
+	fan_blades = fan.find_child("FanBlades", true, false) as Node3D
+	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.6, 7.17), 180.0)
+	clock_minute_hand = clock.find_child("ClockMinuteHand", true, false) as Node3D
+
+func _build_memory_fragments() -> void:
+	# One optional exploration clue per night, placed where the story hints at it.
+	var cfg: Dictionary = NightData.get_night_config(GameState.current_night)
+	var frag: Dictionary = cfg.get("memory_fragment", {})
+	if frag.is_empty():
+		return
+	var fid := str(frag.get("id", ""))
+	if fid == "" or GameState.has_fragment(fid):
+		return
+
+	var root := Node3D.new()
+	root.position = frag.get("pos", Vector3.ZERO)
+	root.set_meta("base_y", root.position.y)
+	add_child(root)
+	_mem_roots[fid] = root
+
+	_add_interact_box(root, Vector3.ZERO, Vector3(0.5, 0.5, 0.5), "mem_" + fid,
+		str(frag.get("prompt", "[E] Periksa")))
+
+	var accent := Color.from_string(str(frag.get("color", "#22D3EE")), Color("#22D3EE"))
+	var card := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.16, 0.012, 0.22)
+	card.mesh = bm
+	card.position = Vector3(0, 0.02, 0)
+	card.rotation_degrees = Vector3(-16, 24, 0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(accent, 0.92)
+	mat.emission_enabled = true
+	mat.emission = accent
+	mat.emission_energy_multiplier = 1.6
+	card.material_override = mat
+	root.add_child(card)
+
+	var glow := OmniLight3D.new()
+	glow.light_color = accent
+	glow.light_energy = 0.55
+	glow.omni_range = 1.4
+	root.add_child(glow)
 
 func _collect_emissive_mats(node: Node, out: Array[StandardMaterial3D]) -> void:
 	if node is MeshInstance3D:
@@ -466,3 +541,11 @@ func refresh_visuals() -> void:
 		pc13_seal_group.visible = true
 		pc13_screen_mat.emission_energy_multiplier = 0.0
 		pc13_light.light_energy = 0.0
+
+	# Memory markers disappear once collected.
+	for fid in _mem_roots.keys():
+		if GameState.has_fragment(fid):
+			var marker: Node3D = _mem_roots[fid]
+			if is_instance_valid(marker):
+				marker.queue_free()
+			_mem_roots.erase(fid)

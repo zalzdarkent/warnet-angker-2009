@@ -5,12 +5,16 @@ extends Node3D
 @onready var horror_filter: ColorRect = $PostProcessLayer/HorrorFilter
 @onready var gameplay_hud: Control = $HUD/GameplayHUD
 @onready var top_left_panel: PanelContainer = $HUD/GameplayHUD/TopLeftPanel
-@onready var hud_info: Label = $HUD/GameplayHUD/TopLeftPanel/InfoLabel
+@onready var chapter_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow/ChapterLabel
+@onready var night_money_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow/NightMoney
+@onready var hud_info: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/InfoLabel
+@onready var money_bar: ProgressBar = $HUD/GameplayHUD/TopLeftPanel/VBox/MoneyBar
+@onready var money_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/MoneyLabel
 @onready var crosshair: ColorRect = $HUD/GameplayHUD/Crosshair
 @onready var prompt_panel: PanelContainer = $HUD/GameplayHUD/PromptPanel
 @onready var prompt_lbl: Label = $HUD/GameplayHUD/PromptPanel/PromptLabel
 @onready var notif_panel: PanelContainer = $HUD/GameplayHUD/NotifPanel
-@onready var notif_lbl: Label = $HUD/GameplayHUD/NotifPanel/NotifLabel
+@onready var notif_lbl: Label = $HUD/GameplayHUD/NotifPanel/NotifRow/NotifLabel
 @onready var controls_panel: PanelContainer = $HUD/GameplayHUD/ControlsPanel
 @onready var controls_lbl: Label = $HUD/GameplayHUD/ControlsPanel/ControlsLabel
 
@@ -97,12 +101,22 @@ func _notification(what: int) -> void:
 		_ask_leave("quit")
 
 func _style_hud() -> void:
-	top_left_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#080C12", 0.88), Color("#233247"), 8, 16, 12, 1))
-	prompt_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#080C12", 0.92), Color("#38BDF8", 0.65), 8, 16, 8, 1))
-	notif_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#1A1305", 0.94), Color("#FBBF24", 0.75), 8, 18, 10, 1))
-	controls_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#080C12", 0.82), Color("#1E293B"), 8, 14, 8, 1))
+	top_left_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(UITheme.SURFACE, 0.88), UITheme.BORDER, UITheme.R_MD, 16, 10))
+	prompt_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(UITheme.SURFACE, 0.94), Color(UITheme.ACCENT, 0.55), UITheme.R_MD, 18, 8))
+	notif_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color("#1A1305", 0.94), Color(UITheme.AMBER, 0.55), UITheme.R_MD, 18, 10))
+	controls_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(UITheme.BG, 0.78), UITheme.BORDER_SOFT, UITheme.R_MD, 14, 8))
+
+	money_bar.add_theme_stylebox_override("background", UITheme.panel_box(UITheme.SURFACE_3, UITheme.BORDER_SOFT, 3, 0, 3))
+	money_bar.add_theme_stylebox_override("fill", UITheme.panel_box(UITheme.SUCCESS, UITheme.SUCCESS, 3, 0, 3))
+
 	prompt_panel.visible = false
+	prompt_panel.modulate.a = 1.0
 	notif_panel.visible = false
+	notif_panel.modulate.a = 1.0
 
 func _apply_visual_settings() -> void:
 	if not operator_os.visible and not ending_ui.visible:
@@ -112,7 +126,10 @@ func _process(delta: float) -> void:
 	if _notif_timer > 0.0:
 		_notif_timer -= delta
 		if _notif_timer <= 0.0:
-			notif_panel.visible = false
+			_notif_timer = -1.0
+			var t := create_tween()
+			t.tween_property(notif_panel, "modulate:a", 0.0, 0.18)
+			t.tween_callback(func() -> void: notif_panel.visible = false)
 
 	if GameState.current_night == 4 and not ending_ui.visible and not pause_menu.visible:
 		_heartbeat_timer += delta
@@ -204,9 +221,23 @@ func _refresh_all() -> void:
 	else:
 		objective = "Layani pelanggan di bilik, cek History/mIRC, lalu Billing di PC Operator."
 
-	hud_info.text = "%s\nKas Malam Ini: Rp %d / Rp %d\nMisi: %s" % [
-		cfg.get("title", ""), GameState.night_money, GameState.target_money, objective
-	]
+	chapter_lbl.text = str(cfg.get("chapter", "")).to_upper()
+	night_money_lbl.text = _rupiah(GameState.night_money)
+	hud_info.text = objective
+	money_lbl.text = ("TARGET: %s" % _rupiah(GameState.target_money)) if GameState.target_money > 0 else "TANPA TARGET BILLING"
+	var ratio := 1.0 if GameState.target_money <= 0 else clampf(float(GameState.night_money) / float(GameState.target_money), 0.0, 1.0)
+	money_bar.value = ratio * 100.0
+
+func _rupiah(amount: int) -> String:
+	var s := str(amount)
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		out = s[i] + out
+		count += 1
+		if count % 3 == 0 and i > 0:
+			out = "." + out
+	return "Rp " + out
 
 func _on_target_changed(prompt: String) -> void:
 	if prompt == "":
@@ -215,9 +246,16 @@ func _on_target_changed(prompt: String) -> void:
 		crosshair.scale = Vector2.ONE
 	else:
 		prompt_lbl.text = prompt
-		prompt_panel.visible = true
-		crosshair.color = Color("#38BDF8")
-		crosshair.scale = Vector2(1.4, 1.4)
+		crosshair.color = UITheme.ACCENT
+		crosshair.scale = Vector2(1.5, 1.5)
+		if not prompt_panel.visible:
+			prompt_panel.visible = true
+			prompt_panel.modulate.a = 0.0
+			prompt_panel.pivot_offset = prompt_panel.size * 0.5
+			prompt_panel.scale = Vector2(0.97, 0.97)
+			var t := create_tween().set_parallel(true)
+			t.tween_property(prompt_panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(prompt_panel, "modulate:a", 1.0, 0.12)
 
 func _on_flashlight_changed(is_on: bool) -> void:
 	var state_txt := "NYALA" if is_on else "MATI"
@@ -225,8 +263,12 @@ func _on_flashlight_changed(is_on: bool) -> void:
 
 func _show_notification(text: String) -> void:
 	notif_lbl.text = text
-	notif_panel.visible = true
 	_notif_timer = 5.0
+	if not notif_panel.visible:
+		notif_panel.visible = true
+		notif_panel.modulate.a = 0.0
+		var t := create_tween()
+		t.tween_property(notif_panel, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _pause_player(hide_post: bool = false) -> void:
 	player.set_active(false)
@@ -273,6 +315,23 @@ func _on_object_interacted(interaction_id: String) -> void:
 		else:
 			horror_filter.visible = false
 			ending_ui.start()
+	elif interaction_id.begins_with("mem_"):
+		var fid := interaction_id.substr(4)
+		var cfg: Dictionary = NightData.get_night_config(GameState.current_night)
+		var frag: Dictionary = cfg.get("memory_fragment", {})
+		if frag.is_empty() or str(frag.get("id", "")) != fid:
+			return
+		_pause_player()
+		GameState.add_memory_fragment({
+			"id": fid,
+			"title": frag.get("title", ""),
+			"text": frag.get("text", ""),
+			"night": GameState.current_night,
+		})
+		dialogue_ui.open(str(frag.get("title", "Fragmen Memori")), [
+			str(frag.get("text", "")),
+			"Fragmen memori tersimpan. Buka Papan Kasus di PC Operator untuk menyusunnya."
+		])
 	elif interaction_id.begins_with("pc_"):
 		var pc_num := int(interaction_id.replace("pc_", ""))
 		var c: Dictionary = GameState.get_customer_by_pc(pc_num)

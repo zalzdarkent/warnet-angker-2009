@@ -3,17 +3,37 @@ extends Control
 
 signal closed
 
-var _tabs: TabContainer
+const PAGES := [
+	{"key": "billing", "label": "Billing"},
+	{"key": "mirc", "label": "mIRC"},
+	{"key": "history", "label": "History"},
+	{"key": "cctv", "label": "CCTV"},
+	{"key": "clues", "label": "Bukti"},
+	{"key": "case", "label": "Papan Kasus"},
+]
+
+var _window: PanelContainer
+var _tabs: Dictionary = {}
+var _pages: Dictionary = {}
+var _active: String = "billing"
+var _content_stack: Control
+
 var _billing_list: VBoxContainer
 var _mirc_log: RichTextLabel
+var _mirc_replies: VBoxContainer
 var _history_log: RichTextLabel
-var _cctv_cam_title: Label
 var _cctv_label: Label
-var _cctv_cam_idx: int = 2
-var _clue_log: RichTextLabel
-var _status_label: Label
-var _clock_label: Label
+var _cctv_title: Label
+var _cctv_idx: int = 2
+var _cctv_buttons: Array[Button] = []
+var _clues_log: RichTextLabel
+var _case_log: RichTextLabel
+
+var _status_night: PanelContainer
+var _status_money: PanelContainer
+var _status_session: PanelContainer
 var _end_shift_btn: Button
+var _connection: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -23,224 +43,554 @@ func _ready() -> void:
 	GameState.state_changed.connect(refresh)
 
 func _build_ui() -> void:
-	# Classic 2009 Windows XP Desktop Wallpaper (solid opaque)
 	var desktop := ColorRect.new()
-	desktop.color = Color("#124885")
+	desktop.color = RetroTheme.DESKTOP
 	desktop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(desktop)
 
-	# Subtle dark vignette frame around monitor edges
-	var bezel := PanelContainer.new()
-	bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bezel.offset_left = 44
-	bezel.offset_top = 28
-	bezel.offset_right = -44
-	bezel.offset_bottom = -64
-	bezel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#ECE9D8"), Color("#08246B"), 6, 0, 0, 3))
-	add_child(bezel)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 34)
+	margin.add_theme_constant_override("margin_right", 34)
+	margin.add_theme_constant_override("margin_top", 26)
+	margin.add_theme_constant_override("margin_bottom", 26)
+	add_child(margin)
 
-	var win_vbox := VBoxContainer.new()
-	win_vbox.add_theme_constant_override("separation", 0)
-	bezel.add_child(win_vbox)
+	_window = PanelContainer.new()
+	_window.add_theme_stylebox_override("panel", RetroTheme.bevel(RetroTheme.FACE, true, 2, 2))
+	margin.add_child(_window)
 
-	# XP Royal Blue Title Bar
-	var title_panel := PanelContainer.new()
-	title_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#0A3B8E"), Color("#06265E"), 4, 14, 8, 0))
-	win_vbox.add_child(title_panel)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 0)
+	_window.add_child(root)
 
-	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 12)
-	title_panel.add_child(top_bar)
+	var bar := RetroTheme.titlebar("JAYA-BILLING 2009  -  Operator Terminal")
+	root.add_child(bar)
+	(bar.get_node("Row/WinClose") as Button).pressed.connect(_on_close)
 
-	var title := Label.new()
-	title.text = "JAYA-BILLING 2009 v1.4 — Operator Terminal"
-	title.add_theme_font_size_override("font_size", 17)
-	title.add_theme_color_override("font_color", Color.WHITE)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_child(title)
+	var menu_margin := MarginContainer.new()
+	menu_margin.add_theme_constant_override("margin_left", 6)
+	menu_margin.add_theme_constant_override("margin_top", 4)
+	menu_margin.add_theme_constant_override("margin_bottom", 2)
+	root.add_child(menu_margin)
+	menu_margin.add_child(RetroTheme.menubar())
 
-	_status_label = Label.new()
-	_status_label.add_theme_font_size_override("font_size", 15)
-	_status_label.add_theme_color_override("font_color", Color("#CFE8FF"))
-	top_bar.add_child(_status_label)
+	# Tab strip + shift action
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 2)
+	var tab_margin := MarginContainer.new()
+	tab_margin.add_theme_constant_override("margin_left", 6)
+	tab_margin.add_theme_constant_override("margin_right", 6)
+	root.add_child(tab_margin)
+	tab_margin.add_child(tab_row)
 
-	var close_btn := Button.new()
-	close_btn.text = " X  Tutup PC "
-	close_btn.add_theme_font_size_override("font_size", 14)
-	UITheme.style_button(close_btn, Color("#C9342B"), Color("#E0453B"), Color("#9B221B"))
-	close_btn.pressed.connect(_on_close)
-	top_bar.add_child(close_btn)
+	for p in PAGES:
+		var btn := Button.new()
+		btn.text = p["label"]
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.custom_minimum_size.y = 24
+		var key: String = p["key"]
+		btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click")
+			_show_page(key)
+		)
+		tab_row.add_child(btn)
+		_tabs[key] = btn
 
-	# Content padding wrapper
+	tab_row.add_child(RetroTheme.spacer(true))
+
+	_end_shift_btn = Button.new()
+	_end_shift_btn.text = "TUTUP SHIFT >>"
+	_end_shift_btn.focus_mode = Control.FOCUS_NONE
+	_end_shift_btn.custom_minimum_size.y = 24
+	RetroTheme.style_button(_end_shift_btn, RetroTheme.FACE, RetroTheme.FACE_HI, RetroTheme.FACE_LO, RetroTheme.SUCCESS)
+	_end_shift_btn.pressed.connect(_on_end_shift)
+	tab_row.add_child(_end_shift_btn)
+
+	_content_stack = Control.new()
+	_content_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var content_margin := MarginContainer.new()
 	content_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content_margin.add_theme_constant_override("margin_left", 14)
-	content_margin.add_theme_constant_override("margin_right", 14)
-	content_margin.add_theme_constant_override("margin_top", 12)
-	content_margin.add_theme_constant_override("margin_bottom", 12)
-	win_vbox.add_child(content_margin)
+	content_margin.add_theme_constant_override("margin_left", 6)
+	content_margin.add_theme_constant_override("margin_right", 6)
+	content_margin.add_theme_constant_override("margin_bottom", 4)
+	root.add_child(content_margin)
+	content_margin.add_child(_content_stack)
 
-	var inner_vbox := VBoxContainer.new()
-	inner_vbox.add_theme_constant_override("separation", 10)
-	content_margin.add_child(inner_vbox)
+	_pages["billing"] = _build_billing()
+	_pages["mirc"] = _build_mirc()
+	_pages["history"] = _build_history()
+	_pages["cctv"] = _build_cctv()
+	_pages["clues"] = _build_clues()
+	_pages["case"] = _build_case()
+	for key in _pages.keys():
+		var page: Control = _pages[key]
+		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		page.visible = false
+		_content_stack.add_child(page)
 
-	_tabs = TabContainer.new()
-	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tabs.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#F6F5F0"), Color("#ACA899"), 4, 14, 14, 1))
-	_tabs.add_theme_stylebox_override("tab_selected", UITheme.make_panel(Color("#F6F5F0"), Color("#0A3B8E"), 4, 14, 8, 2))
-	_tabs.add_theme_stylebox_override("tab_unselected", UITheme.make_panel(Color("#DCD8C8"), Color("#ACA899"), 4, 14, 8, 1))
-	_tabs.add_theme_stylebox_override("tab_hovered", UITheme.make_panel(Color("#E9E6DA"), Color("#3A6EA5"), 4, 14, 8, 1))
-	_tabs.add_theme_color_override("font_selected_color", Color("#0A246A"))
-	_tabs.add_theme_color_override("font_unselected_color", Color("#333333"))
-	_tabs.add_theme_color_override("font_hovered_color", Color("#0A246A"))
-	_tabs.add_theme_font_size_override("font_size", 15)
-	inner_vbox.add_child(_tabs)
+	# Status bar
+	var status := HBoxContainer.new()
+	status.add_theme_constant_override("separation", 2)
+	var status_margin := MarginContainer.new()
+	status_margin.add_theme_constant_override("margin_left", 4)
+	status_margin.add_theme_constant_override("margin_right", 4)
+	status_margin.add_theme_constant_override("margin_bottom", 4)
+	root.add_child(status_margin)
+	status_margin.add_child(status)
 
-	# Tab 1: Billing
-	var billing_scroll := ScrollContainer.new()
-	billing_scroll.name = "Billing Pelanggan"
-	_tabs.add_child(billing_scroll)
+	_status_night = RetroTheme.status_segment("", true)
+	status.add_child(_status_night)
+	_connection = _status_night.get_child(0) as Label
+	RetroTheme.label_style(_connection, RetroTheme.FS_SM, RetroTheme.BLACK)
+
+	_status_money = RetroTheme.status_segment("KAS Rp 0 / Rp 0", true)
+	status.add_child(_status_money)
+	_status_session = RetroTheme.status_segment("SESI #13", false)
+	status.add_child(_status_session)
+
+	_show_page("billing")
+
+func _set_segment(seg: PanelContainer, text: String) -> void:
+	var l := seg.get_child(0) as Label
+	if l:
+		l.text = text
+
+# ---------------------------------------------------------------------------
+# Pages
+# ---------------------------------------------------------------------------
+
+func _build_billing() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 4)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	page.add_child(head)
+	var title := Label.new()
+	title.text = "Billing Pelanggan"
+	RetroTheme.label_style(title, RetroTheme.FS_LG, RetroTheme.BLACK, true)
+	head.add_child(title)
+	head.add_child(RetroTheme.spacer(true))
+	head.add_child(RetroTheme.chip("klik Proses Billing untuk menagih", RetroTheme.TEXT_MUTED))
+
+	var field := PanelContainer.new()
+	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(0, 0))
+	page.add_child(field)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	field.add_child(scroll)
+
 	_billing_list = VBoxContainer.new()
 	_billing_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_billing_list.add_theme_constant_override("separation", 10)
-	billing_scroll.add_child(_billing_list)
+	scroll.add_child(_billing_list)
+	return page
 
-	# Tab 2: mIRC
-	var mirc_box := VBoxContainer.new()
-	mirc_box.name = "mIRC Chat"
-	mirc_box.add_theme_constant_override("separation", 10)
-	_tabs.add_child(mirc_box)
+func _build_mirc() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 4)
 
-	var mirc_term := PanelContainer.new()
-	mirc_term.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mirc_term.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#09110D"), Color("#1F3D2B"), 4, 14, 12, 1))
-	mirc_box.add_child(mirc_term)
+	var field := PanelContainer.new()
+	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(0, 0))
+	page.add_child(field)
 
 	_mirc_log = RichTextLabel.new()
 	_mirc_log.bbcode_enabled = true
-	_mirc_log.add_theme_font_size_override("normal_font_size", 16)
-	_mirc_log.add_theme_color_override("default_color", Color("#D1FAE5"))
-	mirc_term.add_child(_mirc_log)
+	_mirc_log.scroll_following = true
+	_mirc_log.add_theme_font_override("normal_font", RetroTheme.mono_font())
+	_mirc_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
+	_mirc_log.add_theme_color_override("default_color", Color("#00FF66"))
+	var term_bg := PanelContainer.new()
+	term_bg.add_theme_stylebox_override("panel", RetroTheme.flat_box(Color("#000000"), 8, 6))
+	field.add_child(term_bg)
+	term_bg.add_child(_mirc_log)
 
-	var reply_row := HBoxContainer.new()
-	reply_row.add_theme_constant_override("separation", 10)
-	mirc_box.add_child(reply_row)
-	var btn_r1 := Button.new()
-	btn_r1.text = "Balas: \"Siapa ini? Jangan bercanda.\""
-	btn_r1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UITheme.style_button(btn_r1, Color("#1E4E8C"), Color("#2963AD"), Color("#163A69"))
-	btn_r1.pressed.connect(func(): _send_mirc_reply("Siapa ini? Jangan bercanda."))
-	reply_row.add_child(btn_r1)
-	var btn_r2 := Button.new()
-	btn_r2.text = "Balas: \"Maksudnya apa soal tahun 2009?\""
-	btn_r2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UITheme.style_button(btn_r2, Color("#1E4E8C"), Color("#2963AD"), Color("#163A69"))
-	btn_r2.pressed.connect(func(): _send_mirc_reply("Maksudnya apa soal tahun 2009?"))
-	reply_row.add_child(btn_r2)
+	var replies_label := Label.new()
+	replies_label.text = "Balas:"
+	RetroTheme.label_style(replies_label, RetroTheme.FS_SM, RetroTheme.BLACK, true)
+	page.add_child(replies_label)
 
-	# Tab 3: History
-	var hist_panel := PanelContainer.new()
-	hist_panel.name = "History Browser"
-	hist_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#FFFFFF"), Color("#C5C2B4"), 4, 14, 12, 1))
-	_tabs.add_child(hist_panel)
+	var rep_scroll := ScrollContainer.new()
+	rep_scroll.custom_minimum_size.y = 74
+	rep_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(rep_scroll)
+	_mirc_replies = VBoxContainer.new()
+	_mirc_replies.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mirc_replies.add_theme_constant_override("separation", 2)
+	rep_scroll.add_child(_mirc_replies)
+	return page
 
+func _build_history() -> Control:
+	var page := VBoxContainer.new()
+	var field := PanelContainer.new()
+	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(8, 6))
+	page.add_child(field)
 	_history_log = RichTextLabel.new()
 	_history_log.bbcode_enabled = true
-	_history_log.add_theme_font_size_override("normal_font_size", 16)
-	_history_log.add_theme_color_override("default_color", Color("#1F2937"))
-	hist_panel.add_child(_history_log)
+	_history_log.add_theme_font_override("normal_font", RetroTheme.mono_font())
+	_history_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
+	_history_log.add_theme_color_override("default_color", RetroTheme.BLACK)
+	field.add_child(_history_log)
+	return page
 
-	# Tab 4: CCTV
-	var cctv_box := VBoxContainer.new()
-	cctv_box.name = "CCTV Warnet"
-	cctv_box.add_theme_constant_override("separation", 10)
-	_tabs.add_child(cctv_box)
+func _build_cctv() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 4)
 
-	var cam_btns := HBoxContainer.new()
-	cam_btns.add_theme_constant_override("separation", 8)
-	cctv_box.add_child(cam_btns)
-	for cam_i in range(3):
-		var cbtn := Button.new()
-		cbtn.text = ["CAM 01: Meja Operator", "CAM 02: Lorong Bilik", "CAM 03: Pojok PC 13"][cam_i]
-		UITheme.style_button(cbtn, Color("#1F2937"), Color("#374151"), Color("#111827"))
-		var idx := cam_i
-		cbtn.pressed.connect(func():
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 4)
+	page.add_child(chips)
+	var labels := ["CAM 01", "CAM 02", "CAM 03"]
+	for i in range(3):
+		var b := Button.new()
+		b.text = labels[i]
+		b.focus_mode = Control.FOCUS_NONE
+		var idx := i
+		b.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click")
-			_cctv_cam_idx = idx
-			_update_cctv_view()
+			_cctv_idx = idx
+			_refresh_cctv()
 		)
-		cam_btns.add_child(cbtn)
+		chips.add_child(b)
+		_cctv_buttons.append(b)
 
-	var cctv_screen := PanelContainer.new()
-	cctv_screen.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cctv_screen.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#050C07"), Color("#1B3B24"), 4, 18, 16, 2))
-	cctv_box.add_child(cctv_screen)
+	var screen := PanelContainer.new()
+	screen.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	screen.add_theme_stylebox_override("panel", RetroTheme.flat_box(Color("#000000"), 10, 8))
+	page.add_child(screen)
 
-	var cctv_inner := VBoxContainer.new()
-	cctv_inner.add_theme_constant_override("separation", 12)
-	cctv_screen.add_child(cctv_inner)
-
-	_cctv_cam_title = Label.new()
-	_cctv_cam_title.add_theme_font_size_override("font_size", 17)
-	_cctv_cam_title.add_theme_color_override("font_color", Color("#4ADE80"))
-	cctv_inner.add_child(_cctv_cam_title)
-
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	screen.add_child(v)
+	_cctv_title = Label.new()
+	RetroTheme.label_style(_cctv_title, RetroTheme.FS_SM, Color("#00FF66"), true)
+	v.add_child(_cctv_title)
 	_cctv_label = Label.new()
 	_cctv_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_cctv_label.add_theme_font_size_override("font_size", 16)
-	_cctv_label.add_theme_color_override("font_color", Color("#BBF7D0"))
 	_cctv_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cctv_inner.add_child(_cctv_label)
+	_cctv_label.add_theme_font_override("font", RetroTheme.mono_font())
+	RetroTheme.label_style(_cctv_label, RetroTheme.FS_MD, Color("#00FF66"))
+	v.add_child(_cctv_label)
+	return page
 
-	# Tab 5: Bukti / Memori
-	var clue_panel := PanelContainer.new()
-	clue_panel.name = "Bukti / Memori"
-	clue_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#111622"), Color("#334155"), 4, 14, 12, 1))
-	_tabs.add_child(clue_panel)
+func _build_clues() -> Control:
+	var page := VBoxContainer.new()
+	var field := PanelContainer.new()
+	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(10, 8))
+	page.add_child(field)
+	_clues_log = RichTextLabel.new()
+	_clues_log.bbcode_enabled = true
+	_clues_log.add_theme_font_override("normal_font", RetroTheme.ui_font())
+	_clues_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
+	_clues_log.add_theme_color_override("default_color", RetroTheme.BLACK)
+	field.add_child(_clues_log)
+	return page
 
-	_clue_log = RichTextLabel.new()
-	_clue_log.bbcode_enabled = true
-	_clue_log.add_theme_font_size_override("normal_font_size", 16)
-	_clue_log.add_theme_color_override("default_color", Color("#E2E8F0"))
-	clue_panel.add_child(_clue_log)
+func _build_case() -> Control:
+	var page := VBoxContainer.new()
+	var field := PanelContainer.new()
+	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	field.add_theme_stylebox_override("panel", RetroTheme.field_box(10, 8))
+	page.add_child(field)
+	_case_log = RichTextLabel.new()
+	_case_log.bbcode_enabled = true
+	_case_log.add_theme_font_override("normal_font", RetroTheme.ui_font())
+	_case_log.add_theme_font_size_override("normal_font_size", RetroTheme.FS_MD)
+	_case_log.add_theme_color_override("default_color", RetroTheme.BLACK)
+	field.add_child(_case_log)
+	return page
 
-	# Bottom Shift Action Bar inside window
-	_end_shift_btn = Button.new()
-	_end_shift_btn.text = "Tutup Shift & Lanjut ke Malam Berikutnya >>"
-	_end_shift_btn.add_theme_font_size_override("font_size", 16)
-	UITheme.style_button(_end_shift_btn, Color("#15803D"), Color("#16A34A"), Color("#166534"), Color.WHITE, 6, 16, 12)
-	_end_shift_btn.pressed.connect(_on_end_shift)
-	inner_vbox.add_child(_end_shift_btn)
+# ---------------------------------------------------------------------------
+# Navigation
+# ---------------------------------------------------------------------------
 
-	# Retro XP Taskbar at very bottom
-	var taskbar := PanelContainer.new()
-	taskbar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	taskbar.offset_top = -42
-	taskbar.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#1F57B8"), Color("#0E3278"), 0, 12, 6, 1))
-	add_child(taskbar)
+func _show_page(key: String) -> void:
+	_active = key
+	for k in _pages.keys():
+		(_pages[k] as Control).visible = (k == key)
+	for k in _tabs.keys():
+		_style_tab(_tabs[k] as Button, k == key)
 
-	var tb_row := HBoxContainer.new()
-	tb_row.add_theme_constant_override("separation", 12)
-	taskbar.add_child(tb_row)
+func _style_tab(btn: Button, active: bool) -> void:
+	var pad_h := 12
+	var pad_v := 5
+	if active:
+		var normal := RetroTheme.bevel(RetroTheme.FACE_HI, true, pad_h, pad_v)
+		btn.add_theme_stylebox_override("normal", normal)
+		btn.add_theme_stylebox_override("hover", normal)
+		btn.add_theme_stylebox_override("pressed", normal)
+		btn.add_theme_stylebox_override("focus", normal)
+		btn.add_theme_color_override("font_color", RetroTheme.BLACK)
+		btn.add_theme_color_override("font_hover_color", RetroTheme.BLACK)
+		btn.add_theme_color_override("font_pressed_color", RetroTheme.BLACK)
+	else:
+		RetroTheme.style_button(btn, RetroTheme.FACE, RetroTheme.FACE_HI, RetroTheme.FACE_LO, RetroTheme.BLACK, 0, pad_h, pad_v)
+	btn.add_theme_font_override("font", RetroTheme.ui_font())
+	btn.add_theme_font_size_override("font_size", RetroTheme.FS_MD)
 
-	var start_badge := Label.new()
-	start_badge.text = " [ start ] "
-	start_badge.add_theme_font_size_override("font_size", 15)
-	start_badge.add_theme_color_override("font_color", Color("#A7F3D0"))
-	tb_row.add_child(start_badge)
+# ---------------------------------------------------------------------------
+# Refresh
+# ---------------------------------------------------------------------------
 
-	var win_tab := Label.new()
-	win_tab.text = "JAYA-BILLING 2009 (Active)"
-	win_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	win_tab.add_theme_font_size_override("font_size", 14)
-	win_tab.add_theme_color_override("font_color", Color.WHITE)
-	tb_row.add_child(win_tab)
+func refresh() -> void:
+	if _billing_list == null:
+		return
+	var cfg: Dictionary = NightData.get_night_config(GameState.current_night)
+	var clocks := ["23:10", "01:15", "02:40", "??:??", "23:45"]
+	var state := "KONEKSI: OK"
+	var state_col := RetroTheme.BLACK
+	if GameState.power_out:
+		state = "LISTRIK PADAM"
+		state_col = RetroTheme.DANGER
+	elif GameState.router_broken:
+		state = "KONEKSI PUTUS"
+		state_col = RetroTheme.DANGER
+	_connection.text = "%s  |  %s WIB  |  %s" % [
+		str(cfg.get("chapter", "")), clocks[clampi(GameState.current_night - 1, 0, 4)], state
+	]
+	_connection.add_theme_color_override("font_color", state_col)
+	_set_segment(_status_money, "KAS  %s / %s" % [_rupiah(GameState.night_money), _rupiah(GameState.target_money)])
+	_set_segment(_status_session, "SESI #13")
 
-	_clock_label = Label.new()
-	_clock_label.text = "23:45 WIB | 14/10/2009"
-	_clock_label.add_theme_font_size_override("font_size", 14)
-	_clock_label.add_theme_color_override("font_color", Color("#E0F2FE"))
-	tb_row.add_child(_clock_label)
+	_end_shift_btn.visible = GameState.shift_ready_to_end and GameState.current_night < 5
+
+	_refresh_billing()
+	_refresh_mirc()
+	_refresh_history()
+	_refresh_cctv()
+	_refresh_clues(cfg)
+	_refresh_case(cfg)
+
+func _refresh_billing() -> void:
+	for ch in _billing_list.get_children():
+		ch.queue_free()
+
+	if GameState.router_broken or GameState.power_out:
+		var warn := Label.new()
+		warn.text = "  ! Perbaiki router / listrik dulu sebelum memproses billing."
+		RetroTheme.label_style(warn, RetroTheme.FS_MD, RetroTheme.DANGER, true)
+		_billing_list.add_child(_row_wrap(warn))
+
+	if GameState.customers.is_empty():
+		var info := Label.new()
+		info.text = "  Tidak ada pelanggan. Jalan ke PC 13 di pojok belakang dan tekan [E]."
+		RetroTheme.label_style(info, RetroTheme.FS_MD, RetroTheme.BLACK)
+		_billing_list.add_child(_row_wrap(info))
+		return
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	for pair in [["PC", 52], ["NAMA PELANGGAN", 0], ["TAGIHAN", 100], ["STATUS", 120]]:
+		var l := Label.new()
+		l.text = pair[0]
+		RetroTheme.label_style(l, RetroTheme.FS_XS, RetroTheme.TEXT_DIM, true)
+		if pair[0] == "PC" or pair[0] == "TAGIHAN" or pair[0] == "STATUS":
+			l.custom_minimum_size.x = pair[1]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if pair[0] != "PC" else HORIZONTAL_ALIGNMENT_LEFT
+		else:
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(l)
+	header.add_child(RetroTheme.spacer(false, false))
+	var spacer_btn := Control.new()
+	spacer_btn.custom_minimum_size.x = 118
+	header.add_child(spacer_btn)
+	_billing_list.add_child(header)
+	_billing_list.add_child(_separator())
+
+	for c in GameState.customers:
+		var prog: Dictionary = GameState.customer_progress.get(c["id"], {})
+		var is_billed: bool = prog.get("billed", false)
+		var is_repaired: bool = prog.get("repaired", true)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+
+		var pc_lbl := Label.new()
+		pc_lbl.text = "%02d" % int(c["pc"])
+		pc_lbl.custom_minimum_size.x = 52
+		RetroTheme.label_style(pc_lbl, RetroTheme.FS_MD, RetroTheme.BLACK)
+		row.add_child(pc_lbl)
+
+		var name_lbl := Label.new()
+		name_lbl.text = str(c["name"])
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		RetroTheme.label_style(name_lbl, RetroTheme.FS_MD, RetroTheme.BLACK, true)
+		row.add_child(name_lbl)
+
+		var fee_lbl := Label.new()
+		fee_lbl.text = _rupiah(int(c["fee"]))
+		fee_lbl.custom_minimum_size.x = 100
+		fee_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		RetroTheme.label_style(fee_lbl, RetroTheme.FS_MD, RetroTheme.BLACK)
+		row.add_child(fee_lbl)
+
+		var status := "LUNAS"
+		var col := RetroTheme.SUCCESS
+		if not is_billed and not is_repaired:
+			status = "PC RUSAK"
+			col = RetroTheme.AMBER
+		elif not is_billed:
+			status = "SIAP TAGIH"
+			col = RetroTheme.NAVY
+		var status_lbl := Label.new()
+		status_lbl.text = status
+		status_lbl.custom_minimum_size.x = 120
+		RetroTheme.label_style(status_lbl, RetroTheme.FS_SM, col, true)
+		row.add_child(status_lbl)
+
+		var btn := Button.new()
+		btn.text = "Lunas" if is_billed else "Proses Billing"
+		btn.custom_minimum_size.x = 118
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.disabled = is_billed or not is_repaired or GameState.router_broken or GameState.power_out
+		RetroTheme.style_button(btn)
+		var cid: String = c["id"]
+		btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click")
+			GameState.bill_customer(cid)
+		)
+		row.add_child(btn)
+
+		if is_billed:
+			row.modulate = Color(1, 1, 1, 0.55)
+		_billing_list.add_child(_row_wrap(row))
+		_billing_list.add_child(_separator())
+
+func _row_wrap(row: Control) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", RetroTheme.flat_box(RetroTheme.WHITE, 8, 5))
+	p.add_child(row)
+	return p
+
+func _separator() -> ColorRect:
+	var c := ColorRect.new()
+	c.color = RetroTheme.FACE
+	c.custom_minimum_size.y = 1
+	return c
+
+func _refresh_mirc() -> void:
+	var txt := ""
+	for m in GameState.mirc_messages:
+		var sender := str(m["sender"])
+		var col := "#00FF66"
+		if sender == "Operator_Kamu":
+			col = "#FFFF66"
+		elif sender in ["Boss_Jaya", "SYSTEM"]:
+			col = "#FF6666"
+		elif sender == "PC_13":
+			col = "#FF66FF"
+		txt += "[color=%s]<%s>[/color] %s\n" % [col, sender, str(m["text"])]
+	_mirc_log.text = txt
+
+	for ch in _mirc_replies.get_children():
+		ch.queue_free()
+	var cfg: Dictionary = NightData.get_night_config(GameState.current_night)
+	for r in cfg.get("mirc_replies", []):
+		var btn := Button.new()
+		btn.text = str(r.get("label", r.get("text", "Balas")))
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.focus_mode = Control.FOCUS_NONE
+		RetroTheme.style_button(btn, RetroTheme.FACE, RetroTheme.FACE_HI, RetroTheme.FACE_LO, RetroTheme.BLACK, 0, 8, 4)
+		var msg := str(r.get("text", ""))
+		var resp := str(r.get("response", ""))
+		btn.pressed.connect(func() -> void: _send_mirc_reply(msg, resp))
+		_mirc_replies.add_child(btn)
+
+func _refresh_history() -> void:
+	var txt := ""
+	for c in GameState.customers:
+		txt += "[b]PC %02d - %s[/b]\n" % [int(c["pc"]), str(c["name"])]
+		for h in c.get("history", []):
+			txt += "   %s\n" % str(h)
+		txt += "\n"
+	if txt == "":
+		txt = "Tidak ada log browser malam ini.\nFile aktif di PC 13: REC_2009_MELATI.avi"
+	_history_log.text = txt
+
+func _refresh_cctv() -> void:
+	if _cctv_title == null:
+		return
+	_cctv_title.text = ["CAM 01 - MEJA OPERATOR", "CAM 02 - LORONG BILIK", "CAM 03 - POJOK PC 13"][_cctv_idx]
+	if _cctv_idx == 2:
+		_cctv_label.text = GameState.cctv_note
+	elif _cctv_idx == 0:
+		_cctv_label.text = "Kamera mengarah ke kursi operator.\nKadang ada bayangan berdiri di belakang kursi."
+	else:
+		_cctv_label.text = "Lorong bilik tampak remang.\n%d pelanggan aktif menghadap layar CRT." % GameState.customers.size()
+	for i in range(_cctv_buttons.size()):
+		var b := _cctv_buttons[i]
+		if i == _cctv_idx:
+			RetroTheme.style_button(b, RetroTheme.FACE_HI, RetroTheme.FACE_HI, RetroTheme.FACE_HI, RetroTheme.NAVY)
+		else:
+			RetroTheme.style_button(b)
+
+func _refresh_clues(cfg: Dictionary) -> void:
+	var txt := "[b]BUKTI & FRAGMEN MEMORI[/b]\n\n"
+	if GameState.collected_clues.is_empty() and GameState.memory_fragments.is_empty():
+		txt += "Belum ada bukti. Periksa History, mIRC, dan benda mencurigakan di warnet.\n"
+	else:
+		for cl in GameState.collected_clues:
+			txt += "[color=#806000][b]BUKTI[/b][/color]  %s\n\n" % str(cl)
+		for f in GameState.memory_fragments:
+			txt += "[color=#000080][b]%s[/b][/color]  (Malam %d)\n%s\n\n" % [
+				str(f.get("title", "")), int(f.get("night", 1)), str(f.get("text", ""))
+			]
+	txt += "\n[b]TEORI SAAT INI[/b]\n%s" % str(cfg.get("case_theory", "-"))
+	_clues_log.text = txt
+
+func _refresh_case(cfg: Dictionary) -> void:
+	var txt := "[b]PAPAN KASUS - MALAM %d[/b]\n\n" % GameState.current_night
+	txt += "[color=#806000][b]TEORI DI PAPAN[/b][/color]\n%s\n\n" % str(cfg.get("case_theory", "-"))
+	txt += "[b]FAKTA TERKUMPUL[/b]  (%d bukti, %d fragmen)\n" % [
+		GameState.collected_clues.size(), GameState.memory_fragments.size()
+	]
+	if GameState.collected_clues.is_empty() and GameState.memory_fragments.is_empty():
+		txt += "  - belum ada\n"
+	for cl in GameState.collected_clues:
+		txt += "  - %s\n" % str(cl)
+	for f in GameState.memory_fragments:
+		txt += "  - %s: %s\n" % [str(f.get("title", "")), str(f.get("text", ""))]
+	txt += "\n[b]BENANG MERAH[/b]\n"
+	for line in _thread_lines():
+		txt += "  - %s\n" % line
+	_case_log.text = txt
+
+func _thread_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var n := GameState.current_night
+	if n <= 2:
+		lines.append("Semua gangguan mengarah ke PC 13 yang tersegel.")
+		lines.append("Pelanggan aneh hanya datang saat hujan.")
+	elif n == 3:
+		lines.append("Listrik padam tepat saat PC 13 menyala sendiri.")
+		lines.append("Chat 'dokter jaga' muncul di jaringan warnet tertutup.")
+	elif n == 4:
+		lines.append("Ruang ICU 304 muncul di tiga sumber berbeda.")
+		lines.append("Gelang pasien berukuran pas di tanganmu.")
+	else:
+		lines.append("PC 13 menyimpan rekaman Jl. Melati 14/10/2009.")
+		lines.append("Keluarga korban menunggu di dunia nyata.")
+	return lines
+
+# ---------------------------------------------------------------------------
+# Helpers / actions
+# ---------------------------------------------------------------------------
+
+func _rupiah(amount: int) -> String:
+	var s := str(amount)
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		out = s[i] + out
+		count += 1
+		if count % 3 == 0 and i > 0:
+			out = "." + out
+	return "Rp " + out
 
 func open() -> void:
 	refresh()
@@ -258,135 +608,13 @@ func _on_end_shift() -> void:
 	emit_signal("closed")
 	GameState.advance_to_next_night()
 
-func _send_mirc_reply(msg: String) -> void:
+func _send_mirc_reply(msg: String, response: String) -> void:
 	AudioManager.play_sfx("mirc")
 	GameState.mirc_messages.append({"sender": "Operator_Kamu", "text": msg})
-	if GameState.current_night <= 2:
+	if response != "":
+		GameState.mirc_messages.append({"sender": "anon_2009", "text": response})
+	elif GameState.current_night <= 2:
 		GameState.mirc_messages.append({"sender": "anon_2009", "text": "Jangan percaya ingatannya. Cek history PC pelangganmu."})
 	else:
 		GameState.mirc_messages.append({"sender": "anon_2009", "text": "Waktu hampir habis. PC 13 menunggu."})
 	refresh()
-
-func _update_cctv_view() -> void:
-	var titles := [
-		"● REC [CAM 01 - MEJA OPERATOR] — 14/10/2009",
-		"● REC [CAM 02 - LORONG BILIK PC 01-07] — 14/10/2009",
-		"● REC [CAM 03 - POJOK BELAKANG / PC 13] — 14/10/2009",
-	]
-	_cctv_cam_title.text = titles[_cctv_cam_idx]
-	if _cctv_cam_idx == 2:
-		_cctv_label.text = GameState.cctv_note
-	elif _cctv_cam_idx == 0:
-		_cctv_label.text = "Kamera mengarah ke kursi operator. Kadang terlihat bayangan berdiri tepat di belakang kursimu saat lampu berkedip."
-	else:
-		_cctv_label.text = "Lorong bilik warnet tampak remang. Terlihat %d pelanggan aktif sedang menghadap layar CRT." % GameState.customers.size()
-
-func refresh() -> void:
-	if _billing_list == null:
-		return
-
-	_status_label.text = "Malam %d  |  Kas: Rp %d / Rp %d" % [
-		GameState.current_night, GameState.night_money, GameState.target_money
-	]
-	_clock_label.text = ["23:10 WIB", "01:15 WIB", "02:40 WIB", "??:?? WIB", "23:45 WIB"][clamp(GameState.current_night - 1, 0, 4)] + " | 14/10/2009"
-
-	for ch in _billing_list.get_children():
-		ch.queue_free()
-
-	if GameState.router_broken:
-		var warn_p := PanelContainer.new()
-		warn_p.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#FEE2E2"), Color("#DC2626"), 6, 12, 10, 1))
-		var warn := Label.new()
-		warn.text = "[!] KONEKSI PUTUS: Jalan ke Router Server di pojok kiri belakang lalu tekan [E] untuk restart!"
-		warn.add_theme_color_override("font_color", Color("#991B1B"))
-		warn.add_theme_font_size_override("font_size", 15)
-		warn_p.add_child(warn)
-		_billing_list.add_child(warn_p)
-
-	if GameState.power_out:
-		var warn_p2 := PanelContainer.new()
-		warn_p2.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#FEE2E2"), Color("#DC2626"), 6, 12, 10, 1))
-		var warn2 := Label.new()
-		warn2.text = "[!] LISTRIK PADAM: Jalan ke Panel MCB Listrik di dinding belakang lalu tekan [E]!"
-		warn2.add_theme_color_override("font_color", Color("#991B1B"))
-		warn2.add_theme_font_size_override("font_size", 15)
-		warn_p2.add_child(warn2)
-		_billing_list.add_child(warn_p2)
-
-	if GameState.customers.is_empty():
-		var info_p := PanelContainer.new()
-		info_p.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#E0F2FE"), Color("#0284C7"), 6, 14, 12, 1))
-		var info := Label.new()
-		info.text = "Semua PC pelanggan (1-12) mati.\nSegel PC 13 di pojok kanan belakang sudah terbuka. Jalan ke sana dan tekan [E]."
-		info.add_theme_color_override("font_color", Color("#0C4A6E"))
-		info.add_theme_font_size_override("font_size", 16)
-		info_p.add_child(info)
-		_billing_list.add_child(info_p)
-	else:
-		for c in GameState.customers:
-			var prog: Dictionary = GameState.customer_progress.get(c["id"], {})
-			var is_billed: bool = prog.get("billed", false)
-			var is_repaired: bool = prog.get("repaired", true)
-
-			var card := PanelContainer.new()
-			var card_bg := Color("#ECFDF5") if is_billed else Color("#FFFFFF")
-			var card_border := Color("#10B981") if is_billed else Color("#CBD5E1")
-			card.add_theme_stylebox_override("panel", UITheme.make_panel(card_bg, card_border, 6, 14, 10, 1))
-			_billing_list.add_child(card)
-
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 12)
-			card.add_child(row)
-
-			var lbl := Label.new()
-			var status_txt := "LUNAS" if is_billed else ("BUTUH PERBAIKAN PC (cek bilik)" if not is_repaired else "SIAP DITAGIH")
-			lbl.text = "PC %02d  —  %s\nTagihan: Rp %d   |   Status: %s" % [int(c["pc"]), c["name"], int(c["fee"]), status_txt]
-			lbl.add_theme_color_override("font_color", Color("#111827"))
-			lbl.add_theme_font_size_override("font_size", 15)
-			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(lbl)
-
-			var btn := Button.new()
-			btn.text = "Sudah Lunas" if is_billed else "Proses Billing"
-			btn.disabled = is_billed or not is_repaired or GameState.router_broken or GameState.power_out
-			if is_billed:
-				UITheme.style_button(btn, Color("#10B981"), Color("#10B981"), Color("#10B981"))
-			else:
-				UITheme.style_button(btn, Color("#2563EB"), Color("#3B82F6"), Color("#1D4ED8"))
-			var cid: String = c["id"]
-			btn.pressed.connect(func():
-				AudioManager.play_sfx("click")
-				GameState.bill_customer(cid)
-			)
-			row.add_child(btn)
-
-	# mIRC
-	var mirc_txt := ""
-	for m in GameState.mirc_messages:
-		var col := "#93C5FD" if m["sender"] == "Operator_Kamu" else "#4ADE80"
-		mirc_txt += "[color=%s]<%s>[/color] %s\n\n" % [col, m["sender"], m["text"]]
-	_mirc_log.text = mirc_txt
-
-	# History
-	var hist_txt := ""
-	for c in GameState.customers:
-		hist_txt += "[color=#0A3B8E][b]PC %02d — %s[/b][/color]\n" % [int(c["pc"]), c["name"]]
-		for h in c.get("history", []):
-			hist_txt += "   • %s\n" % h
-		hist_txt += "\n"
-	if hist_txt == "":
-		hist_txt = "Tidak ada log browser malam ini. Hanya satu file aktif di PC 13: REC_2009_MELATI.avi"
-	_history_log.text = hist_txt
-
-	_update_cctv_view()
-
-	# Clues
-	if GameState.collected_clues.is_empty():
-		_clue_log.text = "Belum ada fragmen ingatan yang terkumpul.\nPerhatikan kejanggalan di History Browser dan mIRC setiap malam."
-	else:
-		var ctxt := "[b]FRAGMEN INGATAN YANG DITEMUKAN:[/b]\n\n"
-		for cl in GameState.collected_clues:
-			ctxt += "• [color=#FDE047]%s[/color]\n\n" % cl
-		_clue_log.text = ctxt
-
-	_end_shift_btn.visible = GameState.shift_ready_to_end and GameState.current_night < 5
