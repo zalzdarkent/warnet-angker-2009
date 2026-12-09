@@ -8,6 +8,7 @@ var master_volume: float = 0.85
 var mouse_sensitivity: float = 0.0028
 var retro_shader_enabled: bool = true
 var fullscreen: bool = false
+var jump_scares_enabled: bool = true
 
 func _ready() -> void:
 	load_settings()
@@ -21,6 +22,7 @@ func load_settings() -> void:
 	mouse_sensitivity = float(cfg.get_value("controls", "mouse_sensitivity", 0.0028))
 	retro_shader_enabled = bool(cfg.get_value("graphics", "retro_shader_enabled", true))
 	fullscreen = bool(cfg.get_value("graphics", "fullscreen", false))
+	jump_scares_enabled = bool(cfg.get_value("accessibility", "jump_scares_enabled", true))
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -28,6 +30,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("graphics", "retro_shader_enabled", retro_shader_enabled)
 	cfg.set_value("graphics", "fullscreen", fullscreen)
+	cfg.set_value("accessibility", "jump_scares_enabled", jump_scares_enabled)
 	cfg.save(SETTINGS_PATH)
 	apply_settings()
 

@@ -15,6 +15,9 @@ var can_move: bool = true
 var current_target: Interactable = null
 var flashlight_on: bool = true
 var _bob_time: float = 0.0
+var _shake_time: float = 0.0
+var _shake_dur: float = 0.0
+var _shake_amp: float = 0.0
 var _base_cam_y: float = 0.0
 
 signal target_changed(prompt: String)
@@ -32,6 +35,11 @@ func _ready() -> void:
 	SettingsManager.settings_changed.connect(func():
 		mouse_sensitivity = SettingsManager.mouse_sensitivity
 	)
+
+func shake(amount: float = 0.05, duration: float = 0.35) -> void:
+	_shake_amp = amount
+	_shake_time = duration
+	_shake_dur = maxf(duration, 0.001)
 
 func set_active(active: bool) -> void:
 	can_move = active
@@ -121,6 +129,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		camera.position.y = move_toward(camera.position.y, _base_cam_y, delta * 0.25)
 		camera.position.x = move_toward(camera.position.x, 0.0, delta * 0.25)
+
+	if _shake_time > 0.0:
+		_shake_time = maxf(0.0, _shake_time - delta)
+		var k := _shake_time / _shake_dur
+		camera.position += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * _shake_amp * k
 
 	_update_raycast()
 

@@ -6,6 +6,7 @@ signal object_interacted(interaction_id: String)
 var ceiling_lights: Array[OmniLight3D] = []
 var flicker_light: OmniLight3D
 var flicker_tube_mats: Array[StandardMaterial3D] = []
+var backroom_light: OmniLight3D
 var pc13_light: OmniLight3D
 var pc13_screen_mat: StandardMaterial3D
 var pc13_screen_mesh: MeshInstance3D
@@ -19,6 +20,7 @@ var _mem_roots: Dictionary = {}
 var _anim_time: float = 0.0
 
 var _flicker_timer: float = 0.0
+var _blackout: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 const SCENE_PATHS := {
@@ -47,6 +49,7 @@ func _ready() -> void:
 		_packed_models[k] = load(SCENE_PATHS[k])
 
 	_build_room_shell()
+	_build_back_room()
 	_build_posters()
 	_build_operator_counter()
 	_build_booths()
@@ -67,6 +70,18 @@ func _process(delta: float) -> void:
 		var npc: Node3D = customer_nodes[pc_num]
 		if npc.visible:
 			npc.position.y = sin(_anim_time * 1.7 + float(pc_num)) * 0.005
+
+	if _blackout > 0.0:
+		_blackout -= delta
+		for l in ceiling_lights:
+			l.light_energy = 0.02
+		if pc13_light:
+			pc13_light.light_energy = 0.0
+		if backroom_light:
+			backroom_light.light_energy = 0.02
+		if _blackout <= 0.0:
+			refresh_visuals()
+		return
 	for fid in _mem_roots.keys():
 		var marker: Node3D = _mem_roots[fid]
 		if is_instance_valid(marker):
@@ -398,14 +413,18 @@ func _build_room_shell() -> void:
 	# Room: 10m wide (x: -5..+5), 14.4m long (z: -7.2..+7.2), 3.4m tall
 	_add_wall_box(Vector3(0, -0.1, 0), Vector3(10.2, 0.2, 14.6), floor_mat)
 	_add_wall_box(Vector3(0, 3.5, 0), Vector3(10.2, 0.2, 14.6), ceil_mat)
-	_add_wall_box(Vector3(0, 1.7, -7.3), Vector3(10.4, 3.6, 0.2), wall_mat)  # Back wall
+	# Back wall with a doorway into the storage room
+	_add_wall_box(Vector3(-3.0, 1.7, -7.3), Vector3(4.4, 3.6, 0.2), wall_mat)
+	_add_wall_box(Vector3(3.0, 1.7, -7.3), Vector3(4.4, 3.6, 0.2), wall_mat)
+	_add_wall_box(Vector3(0, 3.15, -7.3), Vector3(1.6, 0.7, 0.2), wall_mat)
 	_add_wall_box(Vector3(0, 1.7, 7.3), Vector3(10.4, 3.6, 0.2), wall_mat)   # Front entrance wall
 	_add_wall_box(Vector3(-5.1, 1.7, 0), Vector3(0.2, 3.6, 14.8), wall_mat)  # Left wall
 	_add_wall_box(Vector3(5.1, 1.7, 0), Vector3(0.2, 3.6, 14.8), wall_mat)   # Right wall
 
 	# Baseboards (listplank) along the walls
 	var base_mat := _make_mat(Color(0.16, 0.15, 0.14), 0.6)
-	_add_wall_box(Vector3(0, 0.08, -7.16), Vector3(10.2, 0.16, 0.08), base_mat)
+	_add_wall_box(Vector3(-3.0, 0.08, -7.16), Vector3(4.2, 0.16, 0.08), base_mat)
+	_add_wall_box(Vector3(3.0, 0.08, -7.16), Vector3(4.2, 0.16, 0.08), base_mat)
 	_add_wall_box(Vector3(-4.98, 0.08, 0), Vector3(0.08, 0.16, 14.6), base_mat)
 	_add_wall_box(Vector3(4.98, 0.08, 0), Vector3(0.08, 0.16, 14.6), base_mat)
 
@@ -612,23 +631,109 @@ func _build_pc13() -> void:
 	pc13_light.omni_range = 4.8
 	root.add_child(pc13_light)
 
+func _build_back_room() -> void:
+	var wall_mat := _make_wall_material()
+	var floor_mat := _make_floor_material()
+	var ceil_mat := _make_ceiling_material()
+	var wood := _make_wood_material()
+	var frame_mat := _make_mat(Color(0.12, 0.11, 0.10), 0.7)
+
+	# Floor, ceiling and walls of the 6 x 4.7 m storage room
+	_add_wall_box(Vector3(0, -0.1, -9.65), Vector3(6.4, 0.2, 4.9), floor_mat)
+	_add_wall_box(Vector3(0, 3.5, -9.65), Vector3(6.4, 0.2, 4.9), ceil_mat)
+	_add_wall_box(Vector3(-3.1, 1.7, -9.65), Vector3(0.2, 3.6, 4.9), wall_mat)
+	_add_wall_box(Vector3(3.1, 1.7, -9.65), Vector3(0.2, 3.6, 4.9), wall_mat)
+	_add_wall_box(Vector3(0, 1.7, -12.05), Vector3(6.4, 3.6, 0.2), wall_mat)
+
+	# Door frame
+	_add_wall_box(Vector3(-0.82, 1.4, -7.3), Vector3(0.12, 2.8, 0.26), frame_mat)
+	_add_wall_box(Vector3(0.82, 1.4, -7.3), Vector3(0.12, 2.8, 0.26), frame_mat)
+	_add_wall_box(Vector3(0, 2.86, -7.3), Vector3(1.76, 0.12, 0.26), frame_mat)
+
+	# Crates and shelves
+	_add_wall_box(Vector3(-2.2, 0.36, -10.7), Vector3(0.72, 0.72, 0.72), wood)
+	_add_wall_box(Vector3(-2.15, 0.55, -9.9), Vector3(0.6, 0.5, 0.6), wood)
+	_add_wall_box(Vector3(-2.2, 1.0, -10.72), Vector3(0.56, 0.56, 0.56), wood)
+	_add_wall_box(Vector3(2.3, 0.5, -11.2), Vector3(0.9, 1.0, 0.8), wood)
+	_add_wall_box(Vector3(-2.85, 1.4, -8.6), Vector3(0.45, 2.6, 1.6), wood)
+
+	# Hanging bulb
+	var cable := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.01
+	cyl.bottom_radius = 0.01
+	cyl.height = 0.9
+	cable.mesh = cyl
+	cable.position = Vector3(0, 2.95, -9.3)
+	var wire_mat := _make_mat(Color(0.08, 0.08, 0.08), 0.9)
+	cable.material_override = wire_mat
+	add_child(cable)
+	var bulb := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.055
+	sph.height = 0.11
+	bulb.mesh = sph
+	bulb.position = Vector3(0, 2.48, -9.3)
+	var bulb_mat := _make_mat(Color(1.0, 0.85, 0.6), 0.4)
+	bulb_mat.emission_enabled = true
+	bulb_mat.emission = Color(1.0, 0.78, 0.45)
+	bulb_mat.emission_energy_multiplier = 2.2
+	bulb.material_override = bulb_mat
+	add_child(bulb)
+	backroom_light = OmniLight3D.new()
+	backroom_light.position = Vector3(0, 2.42, -9.3)
+	backroom_light.light_color = Color(1.0, 0.82, 0.55)
+	backroom_light.light_energy = 0.85
+	backroom_light.omni_range = 5.4
+	add_child(backroom_light)
+
+	_add_sign_plate(self, Vector3(0, 2.0, -7.19), 180.0, Vector2(0.7, 0.2), Color(0.08, 0.1, 0.12), "GUDANG / SERVER", Color(0.75, 0.85, 0.95), 22)
+	_spawn_glb("bin", self, Vector3(2.45, 0.0, -7.85), 0.0)
+	_spawn_glb("pipe", self, Vector3(2.99, -3.4, 0.0), 180.0)
+
+func flicker(duration: float = 0.5) -> void:
+	_blackout = maxf(_blackout, duration)
+
+func spawn_scare_figure(pos: Vector3, look_pos: Vector3) -> Node3D:
+	var ps: PackedScene = _packed_models.get("npc")
+	if ps == null:
+		return null
+	var inst := ps.instantiate() as Node3D
+	inst.scale = Vector3(1.1, 1.14, 1.1)
+	add_child(inst)
+	inst.global_position = Vector3(pos.x, 0.0, pos.z)
+	var look := Vector3(look_pos.x, inst.global_position.y, look_pos.z)
+	if look.distance_to(inst.global_position) > 0.05:
+		inst.look_at(look, Vector3.UP)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.006, 0.006, 0.008)
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_blacken(inst, black)
+	return inst
+
+func _blacken(node: Node, mat: Material) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).material_override = mat
+		_blacken(child, mat)
+
 func _build_utility_props() -> void:
-	# Router Rack on left wall near back corner (x=-4.88, z=-5.4), facing +X
+	# Router rack in the storage room, right wall facing -X
 	var r_root := Node3D.new()
-	r_root.position = Vector3(-4.88, 1.1, -5.4)
+	r_root.position = Vector3(2.86, 1.1, -8.4)
 	r_root.rotation_degrees.y = -90.0
 	add_child(r_root)
 	_spawn_glb("router", r_root, Vector3.ZERO, 0.0)
-	_add_interact_box(r_root, Vector3(0, 0.26, -0.05), Vector3(0.55, 0.65, 0.45), "router", "[E] Periksa / Restart Router Server")
+	_add_interact_box(r_root, Vector3(0, 0.26, -0.05), Vector3(0.55, 0.65, 0.45), "router", "[E] Restart Router Server (ruang belakang)")
 	_add_sign_plate(r_root, Vector3(0, 0.66, -0.05), 180.0, Vector2(0.55, 0.16), Color(0.06, 0.12, 0.08), "ROUTER SERVER", Color(0.45, 0.95, 0.55), 22)
 
-	# Electrical Breaker Panel on back wall (x=-1.4, z=-7.12), facing +Z
+	# Breaker panel on the storage back wall, facing +Z
 	var b_root := Node3D.new()
-	b_root.position = Vector3(-1.4, 1.15, -7.12)
+	b_root.position = Vector3(0.9, 1.15, -11.92)
 	b_root.rotation_degrees.y = 180.0
 	add_child(b_root)
 	_spawn_glb("breaker", b_root, Vector3.ZERO, 0.0)
-	_add_interact_box(b_root, Vector3(0, 0.28, -0.05), Vector3(0.55, 0.68, 0.35), "breaker", "[E] Panel MCB Listrik")
+	_add_interact_box(b_root, Vector3(0, 0.28, -0.05), Vector3(0.55, 0.68, 0.35), "breaker", "[E] Panel MCB (ruang belakang)")
 	_add_sign_plate(b_root, Vector3(0, 0.68, -0.04), 180.0, Vector2(0.56, 0.16), Color(0.18, 0.14, 0.05), "PANEL MCB", Color(1.0, 0.85, 0.3), 22)
 
 func _build_ceiling_and_cctv() -> void:
@@ -744,6 +849,14 @@ func refresh_visuals() -> void:
 			cust_node.visible = not is_done
 			scr_mat.emission_energy_multiplier = 0.0 if is_done else 1.5
 			scr_light.light_energy = 0.0 if is_done else 0.75
+
+	if backroom_light:
+		if GameState.power_out:
+			backroom_light.light_energy = 0.03
+		elif GameState.current_night >= 5:
+			backroom_light.light_energy = 0.3
+		else:
+			backroom_light.light_energy = 0.85
 
 	if GameState.current_night >= 5:
 		pc13_seal_group.visible = false

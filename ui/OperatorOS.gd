@@ -2,6 +2,7 @@ class_name OperatorOS
 extends Control
 
 signal closed
+signal scare_requested(kind: String)
 
 const PAGES := [
 	{"key": "billing", "label": "Billing"},
@@ -291,6 +292,8 @@ func _build_cctv() -> Control:
 			AudioManager.play_sfx("click")
 			_cctv_idx = idx
 			_refresh_cctv()
+			if idx == 2 and GameState.current_night >= 2:
+				emit_signal("scare_requested", "cctv")
 		)
 		chips.add_child(b)
 		_cctv_buttons.append(b)

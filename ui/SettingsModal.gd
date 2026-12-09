@@ -10,6 +10,7 @@ var _sens_slider: HSlider
 var _sens_val: Label
 var _shader_chk: CheckButton
 var _fs_chk: CheckButton
+var _scare_chk: CheckButton
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -76,6 +77,15 @@ func _build_ui() -> void:
 	)
 	v.add_child(_fs_chk)
 
+	_scare_chk = CheckButton.new()
+	_scare_chk.text = "Jump scare (kilatan & siluet)"
+	_scare_chk.add_theme_font_size_override("font_size", UITheme.FS_MD)
+	_scare_chk.toggled.connect(func(on: bool) -> void:
+		SettingsManager.jump_scares_enabled = on
+		SettingsManager.save_settings()
+	)
+	v.add_child(_scare_chk)
+
 	v.add_child(UITheme.spacer(false, true))
 
 	var save_btn := Button.new()
@@ -130,6 +140,7 @@ func open() -> void:
 	_sens_val.text = "%.1fx" % (SettingsManager.mouse_sensitivity / 0.0028)
 	_shader_chk.set_pressed_no_signal(SettingsManager.retro_shader_enabled)
 	_fs_chk.set_pressed_no_signal(SettingsManager.fullscreen)
+	_scare_chk.set_pressed_no_signal(SettingsManager.jump_scares_enabled)
 	visible = true
 	UITheme.pop_in(_panel, 0.22)
 
