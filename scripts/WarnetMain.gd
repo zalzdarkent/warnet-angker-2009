@@ -6,6 +6,7 @@ extends Node3D
 @onready var gameplay_hud: Control = $HUD/GameplayHUD
 @onready var top_left_panel: PanelContainer = $HUD/GameplayHUD/TopLeftPanel
 @onready var chapter_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow/ChapterLabel
+@onready var clock_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow/ClockLabel
 @onready var night_money_lbl: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow/NightMoney
 @onready var hud_info: Label = $HUD/GameplayHUD/TopLeftPanel/VBox/InfoLabel
 @onready var money_bar: ProgressBar = $HUD/GameplayHUD/TopLeftPanel/VBox/MoneyBar
@@ -28,7 +29,11 @@ var confirm_modal: ConfirmDialogModal
 
 var _pending_exit_action: String = ""
 var _heartbeat_timer: float = 0.0
-var _notif_timer: float = 0.0
+var _notif_queue: Array[String] = []
+var _notif_running: bool = false
+var _clock_base: int = 23 * 60 + 10
+var _clock_elapsed: float = 0.0
+var _hud_clock_shown: int = -1
 
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
@@ -123,13 +128,12 @@ func _apply_visual_settings() -> void:
 		horror_filter.visible = SettingsManager.retro_shader_enabled
 
 func _process(delta: float) -> void:
-	if _notif_timer > 0.0:
-		_notif_timer -= delta
-		if _notif_timer <= 0.0:
-			_notif_timer = -1.0
-			var t := create_tween()
-			t.tween_property(notif_panel, "modulate:a", 0.0, 0.18)
-			t.tween_callback(func() -> void: notif_panel.visible = false)
+	_clock_elapsed += delta
+	if GameState.current_night != 4:
+		var total := _clock_base + int(_clock_elapsed / 4.0)
+		if total != _hud_clock_shown:
+			_hud_clock_shown = total
+			clock_lbl.text = "%02d:%02d WIB" % [(total / 60) % 24, total % 60]
 
 	if GameState.current_night == 4 and not ending_ui.visible and not pause_menu.visible:
 		_heartbeat_timer += delta
@@ -224,9 +228,24 @@ func _refresh_all() -> void:
 	chapter_lbl.text = str(cfg.get("chapter", "")).to_upper()
 	night_money_lbl.text = _rupiah(GameState.night_money)
 	hud_info.text = objective
-	money_lbl.text = ("TARGET: %s" % _rupiah(GameState.target_money)) if GameState.target_money > 0 else "TANPA TARGET BILLING"
 	var ratio := 1.0 if GameState.target_money <= 0 else clampf(float(GameState.night_money) / float(GameState.target_money), 0.0, 1.0)
 	money_bar.value = ratio * 100.0
+	if GameState.target_money > 0:
+		money_lbl.text = "TARGET %s  ·  %s (%d%%)" % [
+			_rupiah(GameState.target_money), _rupiah(GameState.night_money), int(round(ratio * 100.0))
+		]
+	else:
+		money_lbl.text = "TANPA TARGET  ·  %s" % _rupiah(GameState.night_money)
+
+	_clock_elapsed = 0.0
+	_hud_clock_shown = -1
+	var bases := [23 * 60 + 10, 1 * 60 + 15, 2 * 60 + 40, -1, 23 * 60 + 45]
+	var base: int = int(bases[clampi(GameState.current_night - 1, 0, 4)])
+	if base < 0:
+		clock_lbl.text = "??:?? WIB"
+	else:
+		_clock_base = base
+		clock_lbl.text = "%02d:%02d WIB" % [base / 60, base % 60]
 
 func _rupiah(amount: int) -> String:
 	var s := str(amount)
@@ -262,13 +281,29 @@ func _on_flashlight_changed(is_on: bool) -> void:
 	controls_lbl.text = "[WASD] Jalan  ·  [Mouse/Panah] Lihat  ·  [F] Senter: %s  ·  [E] Interaksi  ·  [ESC] Jeda" % state_txt
 
 func _show_notification(text: String) -> void:
-	notif_lbl.text = text
-	_notif_timer = 5.0
-	if not notif_panel.visible:
+	_notif_queue.append(text)
+	if not _notif_running:
+		_pump_notifications()
+
+func _pump_notifications() -> void:
+	_notif_running = true
+	while not _notif_queue.is_empty():
+		var text: String = _notif_queue.pop_front()
+		notif_lbl.text = text
 		notif_panel.visible = true
 		notif_panel.modulate.a = 0.0
-		var t := create_tween()
-		t.tween_property(notif_panel, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var t_in := create_tween()
+		t_in.tween_property(notif_panel, "modulate:a", 1.0, 0.18)
+		await get_tree().create_timer(3.6).timeout
+		if not is_inside_tree():
+			return
+		var t_out := create_tween()
+		t_out.tween_property(notif_panel, "modulate:a", 0.0, 0.18)
+		await get_tree().create_timer(0.22).timeout
+		if not is_inside_tree():
+			return
+		notif_panel.visible = false
+	_notif_running = false
 
 func _pause_player(hide_post: bool = false) -> void:
 	player.set_active(false)
