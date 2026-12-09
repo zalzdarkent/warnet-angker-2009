@@ -95,54 +95,48 @@ mouse_filter = 2
 
 [node name="TopLeftPanel" type="PanelContainer" parent="HUD/GameplayHUD"]
 layout_mode = 0
-offset_left = 18.0
-offset_top = 18.0
-offset_right = 560.0
-offset_bottom = 150.0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 520.0
+offset_bottom = 132.0
 mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="HUD/GameplayHUD/TopLeftPanel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
-[node name="HeaderRow" type="HBoxContainer" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
+[node name="TitleStrip" type="PanelContainer" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
 
-[node name="ChapterLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
+[node name="ChapterLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/TitleStrip"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.13, 0.83, 0.93, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 11
-text = "BAB 1 · SHIFT PERTAMA"
-
-[node name="HeaderSpacer" type="Control" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="NightMoney" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.71, 0.28, 1)
-theme_override_font_sizes/font_size = 11
-text = "Rp 0"
+text = "BAB 1 - SHIFT PERTAMA"
 
 [node name="InfoLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 12
 text = "MALAM 1"
 autowrap_mode = 2
 
-[node name="MoneyBar" type="ProgressBar" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
-custom_minimum_size = Vector2(0, 6)
+[node name="BarRow" type="HBoxContainer" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MoneyBar" type="ProgressBar" parent="HUD/GameplayHUD/TopLeftPanel/VBox/BarRow"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
 max_value = 100.0
 value = 0.0
 show_percentage = false
 
-[node name="MoneyLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
+[node name="MoneyLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/BarRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.45, 0.52, 0.62, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 10
 text = "TARGET: Rp 15.000"
 
 [node name="Crosshair" type="ColorRect" parent="HUD/GameplayHUD"]
@@ -160,7 +154,7 @@ grow_horizontal = 2
 grow_vertical = 2
 pivot_offset = Vector2(3, 3)
 mouse_filter = 2
-color = Color(1, 1, 1, 0.72)
+color = Color(1, 1, 1, 0.8)
 
 [node name="PromptPanel" type="PanelContainer" parent="HUD/GameplayHUD"]
 layout_mode = 1
@@ -169,18 +163,18 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -230.0
+offset_left = -220.0
 offset_top = 26.0
-offset_right = 230.0
-offset_bottom = 64.0
+offset_right = 220.0
+offset_bottom = 62.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
 [node name="PromptLabel" type="Label" parent="HUD/GameplayHUD/PromptPanel"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.73, 0.94, 1, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -189,27 +183,17 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -470.0
-offset_top = 18.0
-offset_right = -18.0
-offset_bottom = 66.0
+offset_left = -430.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 62.0
 grow_horizontal = 0
 mouse_filter = 2
 
-[node name="NotifRow" type="HBoxContainer" parent="HUD/GameplayHUD/NotifPanel"]
+[node name="NotifLabel" type="Label" parent="HUD/GameplayHUD/NotifPanel"]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="AccentBar" type="ColorRect" parent="HUD/GameplayHUD/NotifPanel/NotifRow"]
-custom_minimum_size = Vector2(3, 0)
-layout_mode = 2
-color = Color(0.96, 0.71, 0.28, 1)
-
-[node name="NotifLabel" type="Label" parent="HUD/GameplayHUD/NotifPanel/NotifRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.99, 0.87, 0.38, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
@@ -221,9 +205,9 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -700.0
-offset_top = -50.0
-offset_right = -18.0
+offset_left = -660.0
+offset_top = -46.0
+offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
@@ -231,8 +215,8 @@ mouse_filter = 2
 
 [node name="ControlsLabel" type="Label" parent="HUD/GameplayHUD/ControlsPanel"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.62, 0.72, 1)
-theme_override_font_sizes/font_size = 12
-text = "[WASD] Jalan  ·  [Mouse/Panah] Lihat  ·  [F] Senter  ·  [E] Interaksi  ·  [ESC] Jeda"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 10
+text = "[WASD] Jalan  ·  [Mouse] Lihat  ·  [F] Senter  ·  [E] Interaksi  ·  [ESC] Jeda"
 horizontal_alignment = 1
 vertical_alignment = 1

@@ -6,9 +6,8 @@ signal settings_requested
 signal exit_to_menu_requested
 signal quit_game_requested
 
-var _panel: PanelContainer
-var _status_lbl: Label
 var _chapter_lbl: Label
+var _status_lbl: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -18,78 +17,96 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.005, 0.01, 0.02, 0.82)
+	bg.color = Color(0, 0, 0, 0.55)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -230
-	_panel.offset_top = -210
-	_panel.offset_right = 230
-	_panel.offset_bottom = 210
-	_panel.add_theme_stylebox_override("panel", UITheme.panel_box(UITheme.SURFACE, UITheme.BORDER, UITheme.R_LG, 28, 24))
-	add_child(_panel)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_CENTER)
+	margin.offset_left = -190
+	margin.offset_top = -160
+	margin.offset_right = 190
+	margin.offset_bottom = 160
+	add_child(margin)
 
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_panel.add_child(v)
+	var window := PanelContainer.new()
+	window.add_theme_stylebox_override("panel", UITheme.bevel(UITheme.FACE, true, 2, 2))
+	margin.add_child(window)
 
-	var head := HBoxContainer.new()
-	v.add_child(head)
-	head.add_child(UITheme.tag("JEDA PERMAINAN", UITheme.ACCENT))
-	head.add_child(UITheme.spacer(true))
-	head.add_child(UITheme.mono_label("[ESC]", UITheme.FS_XS, UITheme.TEXT_DIM))
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 0)
+	window.add_child(root)
 
-	var title := UITheme.heading("SHIFT DIJEDA", UITheme.FS_XXL, UITheme.TEXT)
-	v.add_child(title)
-	_chapter_lbl = UITheme.body("", UITheme.FS_SM, UITheme.TEXT_MUTED)
-	v.add_child(_chapter_lbl)
+	var bar := UITheme.titlebar("Jeda Permainan")
+	root.add_child(bar)
+	(bar.get_node("Row/WinClose") as Button).pressed.connect(_resume)
 
-	_status_lbl = UITheme.mono_label("", UITheme.FS_XS, UITheme.SUCCESS)
-	v.add_child(_status_lbl)
-	v.add_child(UITheme.divider())
+	var body := MarginContainer.new()
+	body.add_theme_constant_override("margin_left", 14)
+	body.add_theme_constant_override("margin_right", 14)
+	body.add_theme_constant_override("margin_top", 10)
+	body.add_theme_constant_override("margin_bottom", 12)
+	root.add_child(body)
 
-	var btn_resume := Button.new()
-	btn_resume.text = "▶   Lanjutkan Shift"
-	UITheme.button_variant(btn_resume, UITheme.ButtonVariant.PRIMARY)
-	btn_resume.pressed.connect(func() -> void:
-		AudioManager.play_sfx("click")
-		visible = false
-		emit_signal("resumed")
-	)
-	v.add_child(btn_resume)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	body.add_child(col)
 
-	var btn_settings := Button.new()
-	btn_settings.text = "Pengaturan"
-	UITheme.button_variant(btn_settings, UITheme.ButtonVariant.SECONDARY)
-	btn_settings.pressed.connect(func() -> void:
+	_chapter_lbl = Label.new()
+	_chapter_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	UITheme.label_style(_chapter_lbl, UITheme.FS_MD, UITheme.BLACK, true)
+	col.add_child(_chapter_lbl)
+
+	var field := PanelContainer.new()
+	field.add_theme_stylebox_override("panel", UITheme.field_box(8, 6))
+	col.add_child(field)
+	_status_lbl = Label.new()
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	UITheme.label_style(_status_lbl, UITheme.FS_SM, UITheme.TEXT_MUTED)
+	field.add_child(_status_lbl)
+
+	col.add_child(UITheme.divider(UITheme.BORDER, 4))
+
+	var resume_btn := _button("Lanjutkan Shift", UITheme.SUCCESS)
+	resume_btn.pressed.connect(_resume)
+	col.add_child(resume_btn)
+
+	var settings_btn := _button("Pengaturan", UITheme.BLACK)
+	settings_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		emit_signal("settings_requested")
 	)
-	v.add_child(btn_settings)
+	col.add_child(settings_btn)
 
-	var btn_menu := Button.new()
-	btn_menu.text = "Simpan & ke Menu Utama"
-	UITheme.button_variant(btn_menu, UITheme.ButtonVariant.SECONDARY)
-	btn_menu.pressed.connect(func() -> void:
+	var menu_btn := _button("Simpan & ke Menu Utama", UITheme.BLACK)
+	menu_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		emit_signal("exit_to_menu_requested")
 	)
-	v.add_child(btn_menu)
+	col.add_child(menu_btn)
 
-	var btn_quit := Button.new()
-	btn_quit.text = "Simpan & Keluar Game"
-	UITheme.button_variant(btn_quit, UITheme.ButtonVariant.DANGER)
-	btn_quit.pressed.connect(func() -> void:
+	var quit_btn := _button("Simpan & Keluar Game", UITheme.DANGER)
+	quit_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		emit_signal("quit_game_requested")
 	)
-	v.add_child(btn_quit)
+	col.add_child(quit_btn)
+
+func _button(text: String, color: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size.y = 30
+	b.focus_mode = Control.FOCUS_NONE
+	UITheme.style_button(b, UITheme.FACE, UITheme.FACE_HI, UITheme.FACE_LO, color)
+	return b
 
 func open() -> void:
 	var cfg: Dictionary = NightData.get_night_config(GameState.current_night)
-	_chapter_lbl.text = "%s · %s" % [cfg.get("chapter", ""), cfg.get("title", "")]
+	_chapter_lbl.text = "%s - %s" % [str(cfg.get("chapter", "")), str(cfg.get("title", ""))]
 	_status_lbl.text = "Progres Malam %d tersimpan otomatis." % GameState.current_night
 	visible = true
-	UITheme.pop_in(_panel, 0.22)
+
+func _resume() -> void:
+	AudioManager.play_sfx("click")
+	visible = false
+	emit_signal("resumed")
