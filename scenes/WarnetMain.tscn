@@ -119,6 +119,12 @@ text = "BAB 1 · SHIFT PERTAMA"
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="ClockLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.72, 1)
+theme_override_font_sizes/font_size = 11
+text = "23:10 WIB"
+
 [node name="NightMoney" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.71, 0.28, 1)

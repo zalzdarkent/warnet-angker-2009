@@ -31,9 +31,14 @@ var _case_log: RichTextLabel
 
 var _status_night: PanelContainer
 var _status_money: PanelContainer
+var _status_clock: PanelContainer
 var _status_session: PanelContainer
 var _end_shift_btn: Button
 var _connection: Label
+var _billing_total: Label
+var _clock_base: int = 23 * 60 + 10
+var _clock_elapsed: float = 0.0
+var _clock_shown: int = -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -146,10 +151,35 @@ func _build_ui() -> void:
 
 	_status_money = RetroTheme.status_segment("KAS Rp 0 / Rp 0", true)
 	status.add_child(_status_money)
+	_status_clock = RetroTheme.status_segment("23:10", false)
+	status.add_child(_status_clock)
 	_status_session = RetroTheme.status_segment("SESI #13", false)
 	status.add_child(_status_session)
 
 	_show_page("billing")
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_clock_elapsed += delta
+	if GameState.current_night == 4:
+		return
+	var total := _clock_base + int(_clock_elapsed / 6.0)
+	if total != _clock_shown:
+		_clock_shown = total
+		_set_segment(_status_clock, "%02d:%02d" % [(total / 60) % 24, total % 60])
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code: int = event.physical_keycode
+		if code >= KEY_1 and code <= KEY_6:
+			var idx := code - KEY_1
+			if idx < PAGES.size():
+				AudioManager.play_sfx("click")
+				_show_page(PAGES[idx]["key"])
+				get_viewport().set_input_as_handled()
 
 func _set_segment(seg: PanelContainer, text: String) -> void:
 	var l := seg.get_child(0) as Label
@@ -186,6 +216,13 @@ func _build_billing() -> Control:
 	_billing_list = VBoxContainer.new()
 	_billing_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_billing_list)
+
+	var foot := PanelContainer.new()
+	foot.add_theme_stylebox_override("panel", RetroTheme.bevel(RetroTheme.FACE, true, 8, 4))
+	page.add_child(foot)
+	_billing_total = Label.new()
+	RetroTheme.label_style(_billing_total, RetroTheme.FS_SM, RetroTheme.BLACK, true)
+	foot.add_child(_billing_total)
 	return page
 
 func _build_mirc() -> Control:
@@ -357,6 +394,15 @@ func refresh() -> void:
 	_set_segment(_status_money, "KAS  %s / %s" % [_rupiah(GameState.night_money), _rupiah(GameState.target_money)])
 	_set_segment(_status_session, "SESI #13")
 
+	var bases := [23 * 60 + 10, 1 * 60 + 15, 2 * 60 + 40, -1, 23 * 60 + 45]
+	_clock_base = int(bases[clampi(GameState.current_night - 1, 0, 4)])
+	_clock_shown = -1
+	if _clock_base < 0:
+		_set_segment(_status_clock, "??:??")
+
+	var clues_count := GameState.collected_clues.size() + GameState.memory_fragments.size()
+	(_tabs["clues"] as Button).text = "Bukti (%d)" % clues_count
+
 	_end_shift_btn.visible = GameState.shift_ready_to_end and GameState.current_night < 5
 
 	_refresh_billing()
@@ -375,6 +421,17 @@ func _refresh_billing() -> void:
 		warn.text = "  ! Perbaiki router / listrik dulu sebelum memproses billing."
 		RetroTheme.label_style(warn, RetroTheme.FS_MD, RetroTheme.DANGER, true)
 		_billing_list.add_child(_row_wrap(warn))
+
+	if _billing_total:
+		var paid_total := 0
+		var paid_count := 0
+		for c in GameState.customers:
+			if GameState.customer_progress.get(c["id"], {}).get("billed", false):
+				paid_total += int(c.get("fee", 0))
+				paid_count += 1
+		_billing_total.text = "TOTAL DITAGIH: %s      LUNAS %d / %d" % [
+			_rupiah(paid_total), paid_count, GameState.customers.size()
+		]
 
 	if GameState.customers.is_empty():
 		var info := Label.new()
