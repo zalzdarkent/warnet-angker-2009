@@ -27,6 +27,9 @@ var _cctv_label: Label
 var _cctv_title: Label
 var _cctv_idx: int = 2
 var _cctv_buttons: Array[Button] = []
+var _cctv_tex: TextureRect
+var _cctv_view: SubViewport
+var _cctv_cam: Camera3D
 var _clues_log: RichTextLabel
 var _case_log: RichTextLabel
 
@@ -40,6 +43,12 @@ var _billing_total: Label
 var _clock_base: int = 23 * 60 + 10
 var _clock_elapsed: float = 0.0
 var _clock_shown: int = -1
+
+const CCTV_CAMS := [
+	{"pos": Vector3(-4.6, 2.85, 6.6), "look": Vector3(1.8, 0.9, 3.8)},
+	{"pos": Vector3(4.6, 2.85, -6.5), "look": Vector3(-0.5, 1.0, 1.5)},
+	{"pos": Vector3(1.0, 2.55, -5.05), "look": Vector3(3.4, 1.0, -5.7)},
+]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -182,6 +191,38 @@ func _unhandled_input(event: InputEvent) -> void:
 				_show_page(PAGES[idx]["key"])
 				get_viewport().set_input_as_handled()
 
+func setup_cctv(world: World3D) -> void:
+	if world == null:
+		return
+	_cctv_view = SubViewport.new()
+	_cctv_view.size = Vector2i(512, 320)
+	_cctv_view.world_3d = world
+	_cctv_view.transparent_bg = false
+	_cctv_view.msaa_3d = Viewport.MSAA_DISABLED
+	_cctv_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_cctv_view)
+
+	_cctv_cam = Camera3D.new()
+	_cctv_cam.fov = 74.0
+	_cctv_view.add_child(_cctv_cam)
+	_cctv_cam.current = true
+
+	if _cctv_tex:
+		_cctv_tex.texture = _cctv_view.get_texture()
+	_apply_cctv_camera(_cctv_idx)
+
+func _apply_cctv_camera(idx: int) -> void:
+	if _cctv_cam == null:
+		return
+	var cam: Dictionary = CCTV_CAMS[clampi(idx, 0, CCTV_CAMS.size() - 1)]
+	_cctv_cam.global_position = cam["pos"]
+	_cctv_cam.look_at(cam["look"], Vector3.UP)
+
+func _set_feed_active(on: bool) -> void:
+	if _cctv_view == null:
+		return
+	_cctv_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
 func _set_segment(seg: PanelContainer, text: String) -> void:
 	var l := seg.get_child(0) as Label
 	if l:
@@ -309,12 +350,38 @@ func _build_cctv() -> Control:
 	_cctv_title = Label.new()
 	RetroTheme.label_style(_cctv_title, RetroTheme.FS_SM, Color("#00FF66"), true)
 	v.add_child(_cctv_title)
+	var holder := Control.new()
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(holder)
+
+	_cctv_tex = TextureRect.new()
+	_cctv_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cctv_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cctv_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_cctv_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_cctv_tex)
+
+	var tint := ColorRect.new()
+	tint.color = Color(0.10, 0.45, 0.18, 0.10)
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(tint)
+	holder.add_child(UITheme.scanlines(0.12))
+
+	var note_bg := PanelContainer.new()
+	note_bg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	note_bg.offset_left = 0
+	note_bg.offset_top = -32
+	note_bg.offset_right = 0
+	note_bg.offset_bottom = 0
+	note_bg.add_theme_stylebox_override("panel", RetroTheme.flat_box(Color(0, 0, 0, 0.55), 8, 4))
+	holder.add_child(note_bg)
+
 	_cctv_label = Label.new()
 	_cctv_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_cctv_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_cctv_label.add_theme_font_override("font", RetroTheme.mono_font())
-	RetroTheme.label_style(_cctv_label, RetroTheme.FS_MD, Color("#00FF66"))
-	v.add_child(_cctv_label)
+	RetroTheme.label_style(_cctv_label, RetroTheme.FS_SM, Color("#00FF66"))
+	note_bg.add_child(_cctv_label)
 	return page
 
 func _build_clues() -> Control:
@@ -355,6 +422,7 @@ func _show_page(key: String) -> void:
 		(_pages[k] as Control).visible = (k == key)
 	for k in _tabs.keys():
 		_style_tab(_tabs[k] as Button, k == key)
+	_set_feed_active(key == "cctv")
 
 func _style_tab(btn: Button, active: bool) -> void:
 	var pad_h := 12
@@ -575,7 +643,8 @@ func _refresh_history() -> void:
 func _refresh_cctv() -> void:
 	if _cctv_title == null:
 		return
-	_cctv_title.text = ["CAM 01 - MEJA OPERATOR", "CAM 02 - LORONG BILIK", "CAM 03 - POJOK PC 13"][_cctv_idx]
+	_cctv_title.text = ["● REC  CAM 01 - MEJA OPERATOR", "● REC  CAM 02 - LORONG BILIK", "● REC  CAM 03 - POJOK PC 13"][_cctv_idx]
+	_apply_cctv_camera(_cctv_idx)
 	if _cctv_idx == 2:
 		_cctv_label.text = GameState.cctv_note
 	elif _cctv_idx == 0:
@@ -655,15 +724,18 @@ func _rupiah(amount: int) -> String:
 func open() -> void:
 	refresh()
 	visible = true
+	_set_feed_active(_active == "cctv")
 	AudioManager.play_sfx("click")
 
 func _on_close() -> void:
 	AudioManager.play_sfx("click")
+	_set_feed_active(false)
 	visible = false
 	emit_signal("closed")
 
 func _on_end_shift() -> void:
 	AudioManager.play_sfx("door_bell")
+	_set_feed_active(false)
 	visible = false
 	emit_signal("closed")
 	GameState.advance_to_next_night()

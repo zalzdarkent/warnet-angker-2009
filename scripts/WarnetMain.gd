@@ -51,6 +51,7 @@ func _ready() -> void:
 	$HUD.add_child(operator_os)
 	operator_os.closed.connect(_resume_player)
 	operator_os.scare_requested.connect(_on_scare_requested)
+	operator_os.setup_cctv(get_world_3d())
 
 	repair_ui = RepairMinigame.new()
 	$HUD.add_child(repair_ui)
