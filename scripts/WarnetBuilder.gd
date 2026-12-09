@@ -35,6 +35,8 @@ const SCENE_PATHS := {
 	"dispenser": "res://models/water_dispenser.glb",
 	"fan": "res://models/desk_fan.glb",
 	"clock": "res://models/wall_clock.glb",
+	"bin": "res://models/trash_bin.glb",
+	"pipe": "res://models/wall_pipe.glb",
 }
 
 var _packed_models: Dictionary = {}
@@ -53,6 +55,7 @@ func _ready() -> void:
 	_build_ceiling_and_cctv()
 	_build_set_dressing()
 	_build_memory_fragments()
+
 
 func _process(delta: float) -> void:
 	_anim_time += delta
@@ -85,40 +88,244 @@ func _spawn_glb(key: String, parent: Node3D, pos: Vector3, rot_y_deg: float = 0.
 	var inst: Node3D = ps.instantiate() as Node3D
 	inst.position = pos
 	inst.rotation_degrees.y = rot_y_deg
+	_apply_detail(inst, key)
 	parent.add_child(inst)
 	return inst
 
-func _make_tile_texture() -> ImageTexture:
-	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-	var noise := FastNoiseLite.new()
-	noise.seed = 2009
-	noise.frequency = 0.06
-	for y in range(256):
-		for x in range(256):
-			var gx := x % 64
-			var gy := y % 64
-			var is_grout := (gx < 3 or gy < 3)
-			var n := noise.get_noise_2d(float(x), float(y)) * 0.04
-			var checker := ((x / 64) + (y / 64)) % 2 == 0
-			var base := 0.14 if checker else 0.17
-			if is_grout:
-				img.set_pixel(x, y, Color(0.06, 0.065, 0.075))
-			else:
-				img.set_pixel(x, y, Color(base + n, base + 0.01 + n, base + 0.02 + n))
+# ---------------------------------------------------------------------------
+# Procedural PBR materials (cached for the session)
+# ---------------------------------------------------------------------------
+
+static var _mat_cache: Dictionary = {}
+
+func _noise(seed_val: int, freq: float, octaves: int = 3) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = seed_val
+	n.frequency = freq
+	n.fractal_octaves = octaves
+	return n
+
+func _tex(img: Image) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
-func _make_plaster_texture() -> ImageTexture:
-	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-	var noise := FastNoiseLite.new()
-	noise.seed = 1313
-	noise.frequency = 0.045
-	for y in range(256):
-		for x in range(256):
-			var n := noise.get_noise_2d(float(x), float(y)) * 0.055
-			var grime := smoothstep(0.0, 0.45, float(y) / 256.0) * 0.05
-			var v: float = clampf(0.18 + n - grime, 0.05, 0.35)
-			img.set_pixel(x, y, Color(v * 0.92, v * 0.98, v * 1.05))
-	return ImageTexture.create_from_image(img)
+func _normal_from_height(heights: PackedFloat32Array, size: int, strength: float) -> ImageTexture:
+	var ns := maxi(32, size / 2)
+	var out := Image.create(ns, ns, false, Image.FORMAT_RGBA8)
+	var step := float(size) / float(ns)
+	for y in range(ns):
+		for x in range(ns):
+			var sx := mini(size - 1, int(x * step))
+			var sy := mini(size - 1, int(y * step))
+			var l := heights[sy * size + maxi(0, sx - 1)]
+			var r := heights[sy * size + mini(size - 1, sx + 1)]
+			var u := heights[maxi(0, sy - 1) * size + sx]
+			var d := heights[mini(size - 1, sy + 1) * size + sx]
+			var v := Vector3((l - r) * strength, (u - d) * strength, 1.0).normalized()
+			out.set_pixel(x, y, Color(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, v.z * 0.5 + 0.5))
+	return _tex(out)
+
+func _pbr(albedo: ImageTexture, normal: ImageTexture, rough: float, metallic: float = 0.0, uv_scale: Vector3 = Vector3.ONE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = albedo
+	m.albedo_color = Color.WHITE
+	m.roughness = rough
+	m.metallic = metallic
+	m.uv1_scale = uv_scale
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if normal:
+		m.normal_enabled = true
+		m.normal_texture = normal
+		m.normal_scale = 0.9
+	return m
+
+func _make_floor_material() -> StandardMaterial3D:
+	if _mat_cache.has("floor"):
+		return _mat_cache["floor"]
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var h := PackedFloat32Array()
+	h.resize(size * size)
+	var noise := _noise(2009, 0.11, 4)
+	var stain := _noise(97, 0.015, 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	var tile := 32
+	for y in range(size):
+		for x in range(size):
+			var gx := x % tile
+			var gy := y % tile
+			var is_grout := gx < 3 or gy < 3
+			var tid := (x / tile) * 31 + (y / tile) * 17
+			var tint := 0.30 + float(tid % 7) * 0.012
+			var n := noise.get_noise_2d(float(x), float(y)) * 0.035
+			var dirt := maxf(0.0, stain.get_noise_2d(float(x), float(y)) - 0.18) * 0.32
+			var c := Color(tint + n - dirt, tint + 0.012 + n - dirt, tint + 0.02 + n - dirt)
+			var hh := 0.75
+			if is_grout:
+				c = Color(0.085, 0.095, 0.105)
+				hh = 0.0
+			elif rng.randf() < 0.014:
+				c = c.darkened(0.35)
+			img.set_pixel(x, y, c)
+			h[y * size + x] = hh
+	var mat := _pbr(_tex(img), _normal_from_height(h, size, 2.6), 0.58, 0.0, Vector3(5, 7, 1))
+	_mat_cache["floor"] = mat
+	return mat
+
+func _make_wall_material() -> StandardMaterial3D:
+	if _mat_cache.has("wall"):
+		return _mat_cache["wall"]
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var h := PackedFloat32Array()
+	h.resize(size * size)
+	var noise := _noise(1313, 0.05, 4)
+	var streak := _noise(55, 0.02, 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for y in range(size):
+		for x in range(size):
+			var n := noise.get_noise_2d(float(x), float(y)) * 0.045
+			var st := streak.get_noise_2d(float(x) * 0.6, float(y) * 0.03) * 0.03
+			var low := smoothstep(0.55, 1.0, float(y) / float(size)) * 0.09
+			var v := clampf(0.33 + n + st - low, 0.12, 0.5)
+			img.set_pixel(x, y, Color(v * 1.02, v, v * 0.94))
+			h[y * size + x] = 0.5 + n * 2.0
+	for i in range(7):
+		var cx := rng.randi_range(12, size - 12)
+		var cy := rng.randi_range(12, size - 12)
+		var steps := rng.randi_range(14, 46)
+		for s in range(steps):
+			cx = clampi(cx + rng.randi_range(-2, 2), 0, size - 1)
+			cy = clampi(cy + rng.randi_range(-1, 2), 0, size - 1)
+			img.set_pixel(cx, cy, Color(0.14, 0.135, 0.13))
+			h[cy * size + cx] = 0.1
+	var mat := _pbr(_tex(img), _normal_from_height(h, size, 1.2), 0.86, 0.0, Vector3(4, 2, 1))
+	_mat_cache["wall"] = mat
+	return mat
+
+func _make_ceiling_material() -> StandardMaterial3D:
+	if _mat_cache.has("ceiling"):
+		return _mat_cache["ceiling"]
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var h := PackedFloat32Array()
+	h.resize(size * size)
+	var noise := _noise(808, 0.08, 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var panel := 64
+	for y in range(size):
+		for x in range(size):
+			var px := x % panel
+			var py := y % panel
+			var border := px < 2 or py < 2
+			var n := noise.get_noise_2d(float(x), float(y)) * 0.02
+			var c := Color(0.33 + n, 0.32 + n, 0.30 + n)
+			var hh := 0.6
+			if border:
+				c = Color(0.24, 0.235, 0.225)
+				hh = 0.2
+			elif rng.randf() < 0.06:
+				c = c.darkened(0.18)
+			img.set_pixel(x, y, c)
+			h[y * size + x] = hh
+	# water stain in one corner
+	for y in range(size):
+		for x in range(size):
+			var dx := (float(x) - size * 0.85) / size
+			var dy := (float(y) - size * 0.15) / size
+			var d := sqrt(dx * dx + dy * dy)
+			if d < 0.28:
+				var c := img.get_pixel(x, y)
+				var f := (1.0 - d / 0.28) * 0.22
+				img.set_pixel(x, y, c.lerp(Color(0.30, 0.24, 0.16), f))
+	var mat := _pbr(_tex(img), _normal_from_height(h, size, 1.0), 0.92, 0.0, Vector3(8, 8, 1))
+	_mat_cache["ceiling"] = mat
+	return mat
+
+func _make_wood_material() -> StandardMaterial3D:
+	if _mat_cache.has("wood"):
+		return _mat_cache["wood"]
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var h := PackedFloat32Array()
+	h.resize(size * size)
+	var noise := _noise(2009, 0.06, 4)
+	var warp := _noise(31, 0.012, 3)
+	for y in range(size):
+		for x in range(size):
+			var w := warp.get_noise_2d(float(x), float(y)) * 26.0
+			var ring := sin((float(y) + w) * 0.20)
+			var n := noise.get_noise_2d(float(x) * 0.4, float(y) * 0.12)
+			var v := 0.28 + ring * 0.045 + n * 0.035
+			var c := Color(clampf(v * 1.55, 0.0, 1.0), clampf(v * 1.02, 0.0, 1.0), clampf(v * 0.66, 0.0, 1.0))
+			img.set_pixel(x, y, c)
+			h[y * size + x] = 0.5 + ring * 0.25
+	var mat := _pbr(_tex(img), _normal_from_height(h, size, 0.7), 0.62, 0.0, Vector3(2, 2, 1))
+	_mat_cache["wood"] = mat
+	return mat
+
+func _make_metal_material() -> StandardMaterial3D:
+	if _mat_cache.has("metal"):
+		return _mat_cache["metal"]
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var h := PackedFloat32Array()
+	h.resize(size * size)
+	var brush := _noise(77, 0.02, 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for y in range(size):
+		for x in range(size):
+			var n := brush.get_noise_2d(float(x) * 0.2, float(y) * 3.5) * 0.05
+			var v := clampf(0.21 + n, 0.1, 0.4)
+			img.set_pixel(x, y, Color(v * 0.92, v * 0.97, v * 1.06))
+			h[y * size + x] = 0.5 + n
+	for i in range(24):
+		var sy := rng.randi_range(0, size - 1)
+		var sx := rng.randi_range(0, size - 20)
+		var ln := mini(rng.randi_range(8, 40), size - 1 - sx)
+		for k in range(ln):
+			var c := img.get_pixel(sx + k, sy)
+			img.set_pixel(sx + k, sy, c.lightened(0.12))
+	var mat := _pbr(_tex(img), _normal_from_height(h, size, 0.5), 0.42, 0.55, Vector3(1.6, 1.6, 1))
+	_mat_cache["metal"] = mat
+	return mat
+
+func _detail_material(kind: String) -> StandardMaterial3D:
+	var key := "detail_" + kind
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var mat: StandardMaterial3D = null
+	if kind == "wood":
+		mat = _make_wood_material()
+	elif kind == "metal":
+		mat = _make_metal_material()
+	_mat_cache[key] = mat
+	return mat
+
+func _part_kind(n: String) -> String:
+	var s := n.to_lower()
+	if s.contains("screen") or s.contains("tube") or s.contains("led") or s.contains("bulb") or s.contains("glass") 			or s.contains("label") or s.contains("sign") or s.contains("badge") or s.contains("photo") 			or s.contains("receipt") or s.contains("disp") or s.contains("sticker") or s.contains("light"):
+		return ""
+	if s.contains("case") or s.contains("front") or s.contains("odd") or s.contains("rack") or s.contains("switch") 			or s.contains("tray") or s.contains("panel") or s.contains("mcb") or s.contains("hinge") 			or s.contains("drawer") or s.contains("cash_box") or s.contains("bin_") or s.contains("pipe_") 			or s.contains("mount") or s.contains("lens_ring") or s.contains("spoke") or s.contains("cage"):
+		return "metal"
+	if s.ends_with("_top") or s.contains("desk") or s.contains("shelf") or s.contains("riser") 			or s.contains("trim") or s.contains("side_l") or s.contains("side_r") or s.contains("_back") 			or s.contains("frame"):
+		return "wood"
+	return ""
+
+func _apply_detail(root: Node, key: String) -> void:
+	if key == "npc":
+		return
+	for child in root.get_children():
+		if child is MeshInstance3D:
+			var kind := _part_kind(child.name)
+			if kind != "":
+				var mat := _detail_material(kind)
+				if mat:
+					(child as MeshInstance3D).material_override = mat
+		_apply_detail(child, key)
 
 func _make_mat(col: Color, rough: float = 0.85, tex: Texture2D = null, uv_scale: Vector3 = Vector3(1, 1, 1)) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -127,7 +334,7 @@ func _make_mat(col: Color, rough: float = 0.85, tex: Texture2D = null, uv_scale:
 	if tex != null:
 		m.albedo_texture = tex
 		m.uv1_scale = uv_scale
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return m
 
 func _add_wall_box(pos: Vector3, size: Vector3, mat: Material) -> void:
@@ -184,12 +391,9 @@ func _add_sign_plate(parent: Node3D, pos: Vector3, rot_y_deg: float, size: Vecto
 	holder.add_child(lbl)
 
 func _build_room_shell() -> void:
-	var tile_tex := _make_tile_texture()
-	var wall_tex := _make_plaster_texture()
-
-	var floor_mat := _make_mat(Color(1, 1, 1), 0.72, tile_tex, Vector3(5, 7, 1))
-	var wall_mat := _make_mat(Color(1, 1, 1), 0.92, wall_tex, Vector3(4, 2, 1))
-	var ceil_mat := _make_mat(Color(0.11, 0.12, 0.14), 0.95)
+	var floor_mat := _make_floor_material()
+	var wall_mat := _make_wall_material()
+	var ceil_mat := _make_ceiling_material()
 
 	# Room: 10m wide (x: -5..+5), 14.4m long (z: -7.2..+7.2), 3.4m tall
 	_add_wall_box(Vector3(0, -0.1, 0), Vector3(10.2, 0.2, 14.6), floor_mat)
@@ -198,6 +402,12 @@ func _build_room_shell() -> void:
 	_add_wall_box(Vector3(0, 1.7, 7.3), Vector3(10.4, 3.6, 0.2), wall_mat)   # Front entrance wall
 	_add_wall_box(Vector3(-5.1, 1.7, 0), Vector3(0.2, 3.6, 14.8), wall_mat)  # Left wall
 	_add_wall_box(Vector3(5.1, 1.7, 0), Vector3(0.2, 3.6, 14.8), wall_mat)   # Right wall
+
+	# Baseboards (listplank) along the walls
+	var base_mat := _make_mat(Color(0.16, 0.15, 0.14), 0.6)
+	_add_wall_box(Vector3(0, 0.08, -7.16), Vector3(10.2, 0.16, 0.08), base_mat)
+	_add_wall_box(Vector3(-4.98, 0.08, 0), Vector3(0.08, 0.16, 14.6), base_mat)
+	_add_wall_box(Vector3(4.98, 0.08, 0), Vector3(0.08, 0.16, 14.6), base_mat)
 
 	# Front glass entrance door
 	var frame_mat := _make_mat(Color(0.12, 0.13, 0.15), 0.5)
@@ -450,6 +660,8 @@ func _build_set_dressing() -> void:
 	fan_blades = fan.find_child("FanBlades", true, false) as Node3D
 	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.6, 7.17), 180.0)
 	clock_minute_hand = clock.find_child("ClockMinuteHand", true, false) as Node3D
+	_spawn_glb("bin", self, Vector3(4.35, 0.0, 5.15), 0.0)
+	_spawn_glb("pipe", self, Vector3(-4.96, -2.6, 0.0), 0.0)
 
 func _build_memory_fragments() -> void:
 	# One optional exploration clue per night, placed where the story hints at it.
