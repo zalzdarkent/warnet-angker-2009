@@ -18,6 +18,11 @@ var _bob_time: float = 0.0
 var _shake_time: float = 0.0
 var _shake_dur: float = 0.0
 var _shake_amp: float = 0.0
+var _arms: Node3D
+var _avatar: Node3D
+var _skin_mat: StandardMaterial3D
+var _cloth_mat: StandardMaterial3D
+var _pants_mat: StandardMaterial3D
 var _base_cam_y: float = 0.0
 
 signal target_changed(prompt: String)
@@ -31,10 +36,98 @@ func _ready() -> void:
 	_base_cam_y = camera.position.y
 	if flashlight:
 		flashlight.visible = flashlight_on
+	camera.cull_mask = 9
+	_build_avatar()
+	_build_first_person_arms()
 	mouse_sensitivity = SettingsManager.mouse_sensitivity
 	SettingsManager.settings_changed.connect(func():
 		mouse_sensitivity = SettingsManager.mouse_sensitivity
 	)
+
+func _make_mats() -> void:
+	if _skin_mat != null:
+		return
+	_skin_mat = StandardMaterial3D.new()
+	_skin_mat.albedo_color = Color("#b89680")
+	_skin_mat.roughness = 0.75
+	_cloth_mat = StandardMaterial3D.new()
+	_cloth_mat.albedo_color = Color("#2d3b4e")
+	_cloth_mat.roughness = 0.9
+	_pants_mat = StandardMaterial3D.new()
+	_pants_mat.albedo_color = Color("#1a1f29")
+	_pants_mat.roughness = 0.92
+
+func _add_part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, layers: int, shadow: bool = true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.layers = layers
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+func _build_avatar() -> void:
+	_make_mats()
+	_avatar = Node3D.new()
+	_avatar.name = "Avatar"
+	add_child(_avatar)
+
+	var leg := CapsuleMesh.new()
+	leg.radius = 0.085
+	leg.height = 0.82
+	_add_part(_avatar, leg, _pants_mat, Vector3(-0.105, 0.42, 0.0), 2)
+	_add_part(_avatar, leg, _pants_mat, Vector3(0.105, 0.42, 0.0), 2)
+
+	var shoe := BoxMesh.new()
+	shoe.size = Vector3(0.13, 0.09, 0.28)
+	_add_part(_avatar, shoe, _pants_mat, Vector3(-0.105, 0.045, -0.04), 2)
+	_add_part(_avatar, shoe, _pants_mat, Vector3(0.105, 0.045, -0.04), 2)
+
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.185
+	torso.height = 0.66
+	_add_part(_avatar, torso, _cloth_mat, Vector3(0, 1.05, 0.0), 2)
+
+	var arm := CapsuleMesh.new()
+	arm.radius = 0.062
+	arm.height = 0.56
+	var arm_l := _add_part(_avatar, arm, _cloth_mat, Vector3(-0.245, 1.06, 0.0), 2)
+	arm_l.rotation_degrees.z = 6.0
+	var arm_r := _add_part(_avatar, arm, _cloth_mat, Vector3(0.245, 1.06, 0.0), 2)
+	arm_r.rotation_degrees.z = -6.0
+
+	var head := SphereMesh.new()
+	head.radius = 0.115
+	head.height = 0.23
+	_add_part(_avatar, head, _skin_mat, Vector3(0, 1.52, 0.0), 2)
+
+	var hair := SphereMesh.new()
+	hair.radius = 0.12
+	hair.height = 0.16
+	_add_part(_avatar, hair, _cloth_mat, Vector3(0, 1.57, 0.01), 2)
+
+func _build_first_person_arms() -> void:
+	_make_mats()
+	_arms = Node3D.new()
+	_arms.name = "FirstPersonArms"
+	camera.add_child(_arms)
+
+	var sleeve := CapsuleMesh.new()
+	sleeve.radius = 0.045
+	sleeve.height = 0.34
+	var hand := SphereMesh.new()
+	hand.radius = 0.055
+	hand.height = 0.11
+
+	for side in [-1.0, 1.0]:
+		var arm_root := Node3D.new()
+		arm_root.position = Vector3(side * 0.17, -0.18, -0.25)
+		arm_root.rotation_degrees = Vector3(-8.0, side * -6.0, side * 5.0)
+		_arms.add_child(arm_root)
+		var fore := _add_part(arm_root, sleeve, _cloth_mat, Vector3(0, 0, -0.12), 8, false)
+		fore.rotation_degrees.x = 90.0
+		_add_part(arm_root, hand, _skin_mat, Vector3(0, -0.01, -0.30), 8, false)
 
 func shake(amount: float = 0.05, duration: float = 0.35) -> void:
 	_shake_amp = amount
@@ -129,6 +222,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		camera.position.y = move_toward(camera.position.y, _base_cam_y, delta * 0.25)
 		camera.position.x = move_toward(camera.position.x, 0.0, delta * 0.25)
+
+	if _arms:
+		_arms.position.x = cos(_bob_time * 0.5) * 0.008
+		_arms.position.y = sin(_bob_time * 1.0) * 0.006
+		_arms.rotation.z = sin(_bob_time * 0.5) * 0.012
 
 	if _shake_time > 0.0:
 		_shake_time = maxf(0.0, _shake_time - delta)

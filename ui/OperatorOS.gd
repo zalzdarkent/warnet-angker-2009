@@ -204,6 +204,7 @@ func setup_cctv(world: World3D) -> void:
 
 	_cctv_cam = Camera3D.new()
 	_cctv_cam.fov = 74.0
+	_cctv_cam.cull_mask = 3
 	_cctv_view.add_child(_cctv_cam)
 	_cctv_cam.current = true
 
