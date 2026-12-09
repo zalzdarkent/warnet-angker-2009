@@ -39,12 +39,15 @@ audio/      ambience dan SFX
 ```
 
 ## Regenerasi Aset 3D
-Aset dibuat dengan Sand3D, lalu dibersihkan + diberi UV di Blender:
+Aset dibuat dengan Sand3D (sudut dibulatkan), lalu dibersihkan + diberi UV di Blender:
 ```bash
 ./models_src/build_all.sh
 ```
 Pipeline: `models_src/build_assets.py` (Sand3D) → `models_src/clean_glb.py`
 (merge duplikat, hapus degenerate, recalc normal, Smart UV) → Godot import.
+
+Tekstur PBR (lantai, dinding, plafon, kayu, logam) dibuat prosedural saat runtime di
+`scripts/WarnetBuilder.gd`, termasuk normal map, dan di-cache selama sesi.
 
 ## Dokumen Cerita
 - `docs/STORY_OUTLINE.md`: struktur 5 bab, clue per bab, red herring, matriks ending.

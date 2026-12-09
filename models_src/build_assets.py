@@ -49,7 +49,7 @@ def build_crt_monitor(name="crt", body_color="#c9c1ac", screen_color="#0f2832"):
     """Retro 2009 beige/aged CRT monitor facing +Y, glass front at y ~= 99."""
     # Front bezel shell, softened corners.
     bezel = _mat(s3d.box(f"{name}_bezel", 440, 140, 380), "plastic", color=body_color, roughness=0.72)
-    s3d.soften(bezel, 9, angle=40)
+    s3d.soften(bezel, 16, angle=40)
     s3d.at(bezel, y=20, z=90)
 
     # Recessed screen cavity (explicit boolean tool keeps the LED band solid).
@@ -64,8 +64,8 @@ def build_crt_monitor(name="crt", body_color="#c9c1ac", screen_color="#0f2832"):
         s3d.loft(
             f"{name}_rear",
             s3d.station(0, 410, 350, x=0, y=0, n=4),
-            s3d.station(170, 300, 260, x=0, y=0, n=3),
-            s3d.station(330, 210, 190, x=0, y=0, n=2.5),
+            s3d.station(110, 300, 260, x=0, y=0, n=3),
+            s3d.station(190, 210, 190, x=0, y=0, n=2.5),
         ),
         "plastic",
         color=body_color,
@@ -87,7 +87,7 @@ def build_crt_monitor(name="crt", body_color="#c9c1ac", screen_color="#0f2832"):
     s3d.at(hinge, rx=90, y=-20, z=70)
     base = _mat(s3d.extrude(f"{name}_base", s3d.rect(280, 250, r=30), 26), "plastic", color="#8a8272", roughness=0.75)
     s3d.at(base, y=-20, z=0)
-    s3d.chamfer(base, 6, edges="top")
+    s3d.chamfer(base, 12, edges="top")
 
     # Front control strip: 4 buttons + power LED.
     btns = []
@@ -134,7 +134,7 @@ def build_keyboard_mouse(name="periph"):
 def build_cpu_tower(name="cpu", case_color="#2a2d34"):
     """Mid-tower PC case with front bezel, drive bays, buttons, vents and feet."""
     case = _mat(s3d.box(f"{name}_case", 200, 440, 420), "painted_metal", color=case_color, roughness=0.6)
-    s3d.soften(case, 4, angle=50)
+    s3d.soften(case, 10, angle=50)
 
     front = _mat(s3d.box(f"{name}_front", 196, 20, 412), "plastic", color="#1b1d22", roughness=0.75)
     s3d.at(front, y=220, z=4)
@@ -186,19 +186,22 @@ def build_warnet_booth():
     desk_w, desk_d, desk_h = 1150, 700, 740
     top_t = 32
 
-    top = _mat(s3d.extrude("booth_top", s3d.rect(desk_w, desk_d, r=12), top_t), "walnut", color="#4a2e1d", roughness=0.78)
+    top = _mat(s3d.extrude("booth_top", s3d.rect(desk_w, desk_d, r=70), top_t), "walnut", color="#4a2e1d", roughness=0.78)
     s3d.at(top, z=desk_h - top_t)
-    s3d.chamfer(top, 4, edges="top")
+    s3d.chamfer(top, 12, edges="top")
     # Cable grommet at the back of the desk.
     s3d.hole(top, 46, on=top.face("top").move(x=430, y=-250), depth=top_t)
 
     side_l = _mat(s3d.box("booth_side_l", 32, 740, 1220), "walnut", color="#3b2416", roughness=0.82)
     s3d.at(side_l, x=-desk_w / 2 - 16, y=20, z=0)
+    s3d.soften(side_l, 12, angle=50)
     side_r = _mat(s3d.box("booth_side_r", 32, 740, 1220), "walnut", color="#3b2416", roughness=0.82)
     s3d.at(side_r, x=desk_w / 2 + 16, y=20, z=0)
+    s3d.soften(side_r, 12, angle=50)
 
     back_p = _mat(s3d.box("booth_back", desk_w, 30, 1220), "walnut", color="#331e12", roughness=0.85)
     s3d.at(back_p, y=-340, z=0)
+    s3d.soften(back_p, 12, angle=50)
 
     # Side divider trim caps.
     trims = []
@@ -209,12 +212,13 @@ def build_warnet_booth():
 
     shelf = _mat(s3d.box("booth_shelf", 320, 520, 24), "walnut", color="#3b2416", roughness=0.82)
     s3d.at(shelf, x=-380, y=-40, z=120)
+    s3d.soften(shelf, 6, angle=50)
 
     cpu = build_cpu_tower("booth")
     s3d.at(cpu, x=-380, y=-30, z=138)
 
     crt = build_crt_monitor("booth")
-    s3d.at(crt, x=20, y=-130, z=desk_h)
+    s3d.at(crt, x=20, y=-70, z=desk_h)
 
     periph = build_keyboard_mouse("booth")
     s3d.at(periph, x=20, y=160, z=desk_h)
@@ -291,8 +295,10 @@ def build_plastic_chair():
     # Backrest frame + cushion, leaning back slightly.
     spine = _mat(s3d.box("spine", 44, 36, 380), "painted_metal", color="#23262c", roughness=0.5)
     s3d.at(spine, y=200, z=seat_h + 20)
+    s3d.soften(spine, 2, angle=60)
     back = _mat(s3d.extrude("backrest", s3d.rect(400, 60, r=22), 300), "leather", color="#1d222b", roughness=0.75)
     s3d.at(back, y=205, z=seat_h + 120, rx=-8)
+    s3d.soften(back, 8, angle=40)
     s3d.soften(back, 6, angle=40)
     parts += [spine, back]
 
@@ -300,8 +306,10 @@ def build_plastic_chair():
     for sx in (-215, 215):
         post = _mat(s3d.box(f"arm_post_{sx}", 28, 28, 180), "painted_metal", color="#23262c", roughness=0.5)
         s3d.at(post, x=sx, y=40, z=seat_h - 10)
+        s3d.soften(post, 2, angle=60)
         pad = _mat(s3d.box(f"arm_pad_{sx}", 52, 270, 26), "rubber", color="#15181d", roughness=0.8)
         s3d.at(pad, x=sx, y=30, z=seat_h + 170)
+        s3d.soften(pad, 5, angle=40)
         parts += [post, pad]
 
     return s3d.assembly("PlasticChair", *parts)
@@ -456,12 +464,14 @@ def build_operator_desk():
     s3d.units("mm")
 
     base = _mat(s3d.box("op_base", 2200, 820, 860), "walnut", color="#3a2316", roughness=0.78)
-    top = _mat(s3d.extrude("op_top", s3d.rect(2280, 900, r=16), 38), "oak", color="#523320", roughness=0.7)
+    s3d.soften(base, 26, angle=45)
+    top = _mat(s3d.extrude("op_top", s3d.rect(2280, 900, r=80), 38), "oak", color="#523320", roughness=0.7)
     s3d.at(top, z=860)
-    s3d.chamfer(top, 5, edges="top")
+    s3d.chamfer(top, 14, edges="top")
 
     riser = _mat(s3d.box("op_riser", 2200, 140, 160), "walnut", color="#2d1b10", roughness=0.8)
     s3d.at(riser, y=-340, z=898)
+    s3d.soften(riser, 14, angle=45)
 
     crt = build_crt_monitor("op", body_color="#c2baa6", screen_color="#124a7a")
     s3d.at(crt, x=-100, y=-110, z=898)
@@ -512,6 +522,14 @@ def build_operator_desk():
     lamp_bulb = _mat(s3d.sphere("lamp_bulb", 46), "light", color="#ffd9a0", emission=2.0)
     s3d.at(lamp_bulb, x=-700, y=-12, z=1214)
 
+    # Front panel grooves to break up the slab
+    for gz in (250, 620):
+        gr = _mat(s3d.box(f"op_groove_h_{gz}", 2260, 8, 12), "plastic", color="#241408", roughness=0.85)
+        s3d.at(gr, y=411, z=gz)
+    for gx in (-700, 0, 700):
+        gr = _mat(s3d.box(f"op_groove_v_{gx}", 10, 8, 690), "plastic", color="#241408", roughness=0.85)
+        s3d.at(gr, x=gx, y=411, z=470)
+
     return s3d.assembly(
         "OperatorDesk", base, top, riser, crt, periph, cash, pad_keys, cash_disp,
         printer, paper, phone_base, handset, phone_keys, cord,
@@ -525,11 +543,13 @@ def build_pc13_unit():
     s3d.units("mm")
 
     desk = _mat(s3d.box("pc13_desk", 1100, 680, 740), "painted_metal", color="#1b1e23", roughness=0.75)
+    s3d.soften(desk, 18, angle=45)
     top = _mat(s3d.box("pc13_top", 1140, 720, 30), "walnut", color="#281d18", roughness=0.85)
     s3d.at(top, z=740)
+    s3d.soften(top, 12, angle=45)
 
     crt = build_crt_monitor("pc13", body_color="#6e6859", screen_color="#051317")
-    s3d.at(crt, x=0, y=-90, z=770)
+    s3d.at(crt, x=0, y=-80, z=770)
 
     cpu = build_cpu_tower("pc13", case_color="#181a1f")
     s3d.at(cpu, x=-390, y=-40, z=762)
@@ -569,8 +589,10 @@ def build_router_rack():
 
     body = _mat(s3d.box("rack_body", 460, 220, 520), "painted_metal", color="#1b2028", roughness=0.5)
     s3d.soften(body, 4)
+    s3d.soften(body, 12, angle=45)
     switch = _mat(s3d.box("switch", 380, 180, 75), "painted_metal", color="#2b3340", roughness=0.45)
     s3d.at(switch, y=35, z=300)
+    s3d.soften(switch, 8, angle=50)
 
     # Port block: two rows of RJ45 ports.
     port = _mat(s3d.box("port", 22, 14, 20), "plastic", color="#0d0f12", roughness=0.8)
@@ -608,6 +630,7 @@ def build_breaker_box():
 
     casing = _mat(s3d.box("mcb_case", 420, 140, 560), "painted_metal", color="#484e57", roughness=0.55)
     s3d.soften(casing, 5)
+    s3d.soften(casing, 14, angle=45)
     door = _mat(s3d.box("mcb_door", 360, 20, 480), "painted_metal", color="#5a616c", roughness=0.5)
     s3d.at(door, y=72, z=40)
     hinge = _mat(s3d.cylinder("mcb_hinge", 18, 420), "steel", color="#8b919b", roughness=0.35, metallic=0.8)
@@ -795,10 +818,10 @@ def build_desk_fan():
     for i in range(8):
         a = math.radians(i * 45)
         sp = _mat(s3d.box(f"spoke_{i}", 6, 5, 170), "steel", color="#7b828c", roughness=0.35, metallic=0.8)
-        s3d.at(sp, x=math.cos(a) * 20, y=-196, z=360 + math.sin(a) * 20, ry=90 - math.degrees(a))
+        s3d.at(sp, x=math.cos(a) * 20, y=-198.5, z=360 + math.sin(a) * 20, ry=90 - math.degrees(a))
         spokes.append(sp)
     badge = _mat(s3d.cylinder("fan_badge", 64, 14), "chrome", color="#d0d5dc", roughness=0.2, metallic=0.9)
-    s3d.at(badge, rx=90, y=-189, z=360)
+    s3d.at(badge, rx=90, y=-184, z=360)
     guard = s3d.join(ring, *spokes, badge)
 
     return s3d.assembly("DeskFan", base, pole, motor, rotor, band, guard)
@@ -825,6 +848,56 @@ def build_wall_clock():
     return s3d.assembly("WallClock", rim, face, ticks, hand_h, hand_m, pin)
 
 
+
+def build_trash_bin():
+    """Open steel bin with a black liner bag and crumpled paper."""
+    s3d.empty_scene()
+    s3d.units("mm")
+
+    body = _mat(s3d.tube("bin_body", 340, 300, 560), "painted_metal", color="#3c4a46", roughness=0.55)
+    base = _mat(s3d.cylinder("bin_base", 316, 26), "rubber", color="#14181a", roughness=0.9)
+    s3d.at(base, z=-8)
+    rim = _mat(s3d.torus("bin_rim", 342, 26), "painted_metal", color="#4a5a55", roughness=0.5)
+    s3d.at(rim, z=548)
+    bag = _mat(s3d.cylinder("bin_bag", 304, 90), "plastic", color="#0e1012", roughness=0.85)
+    s3d.at(bag, z=462)
+
+    papers = []
+    for i, (px, py, pz, d) in enumerate([(-58, 38, 566, 104), (48, -34, 580, 90), (12, 66, 596, 76)]):
+        crumple = _mat(s3d.sphere(f"bin_paper_{i}", d), "fabric", color="#d8d2c2", roughness=0.95)
+        s3d.at(crumple, x=px, y=py, z=pz)
+        papers.append(crumple)
+
+    return s3d.assembly("TrashBin", body, base, rim, bag, *papers)
+
+
+def build_wall_pipe():
+    """Wall conduit run with brackets and a valve wheel."""
+    s3d.empty_scene()
+    s3d.units("mm")
+
+    path = [(0, 0, 60), (0, 0, 1180), (0, 0, 1300), (0, 300, 1300), (0, 300, 1430)]
+    pipe = _mat(s3d.wire("pipe", path, 64, fillet=90), "painted_metal", color="#6d5b45", roughness=0.45, metallic=0.35)
+
+    parts = [pipe]
+    for z in (380, 900):
+        plate = _mat(s3d.box(f"pipe_plate_{z}", 120, 28, 92), "steel", color="#4a4038", roughness=0.55, metallic=0.5)
+        s3d.at(plate, x=-42, z=z)
+        ring = _mat(s3d.torus(f"pipe_ring_{z}", 96, 16), "steel", color="#4a4038", roughness=0.5, metallic=0.6)
+        s3d.at(ring, z=z)
+        parts += [plate, ring]
+
+    valve = _mat(s3d.box("pipe_valve", 130, 130, 120), "painted_metal", color="#5b4a37", roughness=0.5, metallic=0.3)
+    s3d.at(valve, z=700)
+    wheel = _mat(s3d.torus("pipe_wheel", 200, 20), "steel", color="#7a6a55", roughness=0.4, metallic=0.6)
+    s3d.at(wheel, z=770)
+    stem = _mat(s3d.cylinder("pipe_stem", 26, 70), "steel", color="#7a6a55", roughness=0.4, metallic=0.6)
+    s3d.at(stem, z=705)
+    parts += [valve, wheel, stem]
+
+    return s3d.assembly("WallPipe", *parts)
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -847,6 +920,8 @@ def main():
         "water_dispenser.glb": build_water_dispenser,
         "desk_fan.glb": build_desk_fan,
         "wall_clock.glb": build_wall_clock,
+        "trash_bin.glb": build_trash_bin,
+        "wall_pipe.glb": build_wall_pipe,
     }
 
     for fname, fn in builders.items():
