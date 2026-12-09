@@ -1,29 +1,51 @@
 # Warnet Angker 2009: Shift Malam
 
-Game **Stylized 3D Horror POV** berbasis **Godot 4.7** dengan aset 3D parametrik dari **Sand3D** dan nuansa warnet Indonesia tahun 2009.
+Game **Stylized 3D Horror POV** berbasis **Godot 4.7** dengan aset 3D parametrik dari
+**Sand3D** dan nuansa warnet Indonesia tahun 2009.
 
 ## Fitur Utama
-- **5 Malam Misteri (`Malam 1` – `Malam 5`)** dengan alur cerita investigasi dan *plot twist* di PC Nomor 13.
-- **First-Person POV Horror**: kontrol berjalan, putar kamera 360°, *head-bob*, senter (`[F]`), dan shader post-process bergaya retro PS1/CRT.
-- **Terminal Operator 2009 (XP-Style OS)**: kelola billing pelanggan, cek *browser history*, balas chat **mIRC**, pantau **CCTV**, dan kumpulkan fragmen ingatan.
-- **Mini-Game Perbaikan**: perbaiki PC pelanggan bermasalah, *restart* router server, dan nyalakan kembali panel MCB saat listrik padam.
+- **5 Malam Misteri (`Malam 1` – `Malam 5`)** dengan alur investigasi dan *plot twist* di PC Nomor 13.
+- **First-Person POV Horror**: jalan, putar kamera 360°, *head-bob*, senter (`[F]`), shader retro PS1/CRT.
+- **Terminal Operator 2009 (desain modern-retro)**: billing pelanggan, browser history, chat **mIRC**,
+  **CCTV**, tab **Bukti / Memori**, dan **Papan Kasus** untuk menyusun teori.
+- **Fragmen Memori opsional**: benda tersembunyi di tiap malam yang membuka potongan cerita.
+- **Mini-Game Perbaikan**: PC pelanggan, restart router, dan panel MCB saat listrik padam.
 - **2 Ending**: *True Ending* dan *Bad Ending*.
+- **Auto-save** per malam, menu jeda, pengaturan audio/kontrol/grafis.
 
 ## Kontrol
 - `[W][A][S][D]` : Berjalan
 - `[Mouse]` / `[Tombol Panah]` : Lihat sekeliling (360°)
-- `[F]` : Nyalakan / matikan senter
-- `[E]` : Interaksi (pelanggan, PC Operator, Router, MCB, PC 13)
-- `[ESC]` : Bebaskan / kunci kursor mouse
+- `[F]` : Senter
+- `[E]` : Interaksi
+- `[ESC]` : Jeda / lepas kunci mouse
 
 ## Cara Menjalankan
-Buka dengan **Godot 4.7+**:
 ```bash
 godot --path .
 ```
 
-### Regenerasi Aset 3D (Opsional)
-Aset `.glb` di folder `models/` dibuat menggunakan Sand3D Python:
-```bash
-~/.local/share/sand3d/.venv/bin/python models_src/build_assets.py
+## Struktur Proyek
 ```
+scenes/     scene Godot (menu, prolog, gameplay)
+scripts/    game state, player, builder warnet, manajer audio/setting
+ui/         design system + semua layar UI
+data/       data cerita per malam
+models/     aset .glb hasil build
+models_src/ sumber Sand3D + pipeline build & cleanup
+docs/       outline cerita dan catatan desain
+shaders/    shader post-process horror/CRT
+audio/      ambience dan SFX
+```
+
+## Regenerasi Aset 3D
+Aset dibuat dengan Sand3D, lalu dibersihkan + diberi UV di Blender:
+```bash
+./models_src/build_all.sh
+```
+Pipeline: `models_src/build_assets.py` (Sand3D) → `models_src/clean_glb.py`
+(merge duplikat, hapus degenerate, recalc normal, Smart UV) → Godot import.
+
+## Dokumen Cerita
+- `docs/STORY_OUTLINE.md`: struktur 5 bab, clue per bab, red herring, matriks ending.
+- `ide-game-story-plottwist.txt`: ide awal (3 konsep game).

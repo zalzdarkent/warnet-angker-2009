@@ -1,0 +1,117 @@
+====================================================================
+IDE GAME STORY-DRIVEN DENGAN PLOT TWIST (COCOK UNTUK STREAMING)
+====================================================================
+
+Catatan Desain:
+- Fokus pada game berbasis browser / 2D / interaktif dengan durasi lumayan (multi-chapter).
+- Menggabungkan eksplorasi, pilihan moral/investigasi, mini-game, dan foreshadowing halus.
+- Cocok untuk reaksi live stream, interaksi chat, dan tebak-tebakan misteri.
+
+
+--------------------------------------------------------------------
+1. WARNET ANGKER 2009: SHIFT MALAM
+--------------------------------------------------------------------
+Genre      : Misteri / Psikologis / Nostalgia Horor
+Durasi     : 5 - 7 Malam (Chapter)
+
+Premis:
+Pemain berperan sebagai operator warnet shift malam di tahun 2009.
+Tugas harian meliputi melayani pelanggan aneh yang datang tengah malam
+(anak sekolah bolos, bapak-bapak misterius, gamer yang tak pernah pulang),
+memantau billing, memperbaiki PC error, dan menyelidiki larangan keras
+untuk menyalakan PC Nomor 13.
+
+Gameplay:
+- Manajemen billing warnet dan target pemasukan tiap malam.
+- Cek CCTV warnet, baca history browser pelanggan, dan balas chat mIRC/YM.
+- Mini-game perbaikan PC (cabut kabel, scan virus, restart router).
+- Setiap malam membuka kepingan misteri baru.
+
+Umpan Teori (Red Herring):
+Pemain diarahkan untuk percaya ini adalah game horor hantu warnet biasa
+(penunggu PC 13, pelanggan arwah penasaran, kutukan tempat usaha).
+
+Plot Twist:
+Semua pelanggan yang dilayani sepanjang game sebenarnya adalah keluarga
+atau saksi korban kecelakaan yang disebabkan oleh tokoh utama 10 tahun lalu.
+"Warnet" tersebut adalah simulasi pemulihan memori / ruang interogasi
+bawah sadar. PC Nomor 13 bukan berhantu—itu adalah rekaman CCTV/dashcam
+asli kejadian malam itu yang selama ini diblokir oleh ingatan tokoh utama.
+Gangguan "hantu" di malam-malam sebelumnya ternyata adalah upaya keluarga
+di dunia nyata yang mencoba membangunkan pemain dari koma.
+
+
+--------------------------------------------------------------------
+2. KURIR PAKET TERAKHIR
+--------------------------------------------------------------------
+Genre      : Misteri / Sci-Fi Ringan / Moral Choice
+Durasi     : 6 - 8 Hari Kerja (Chapter)
+
+Premis:
+Pemain menjadi kurir di kota kecil yang penduduknya makin hari makin sepi.
+Tugas pemain adalah mengantar paket aneh ke rumah warga, membaca surat
+pengantar, lalu memilih: mengantar sesuai aturan, mengintip isi paket,
+atau mengubah tujuannya.
+
+Gameplay:
+- Eksplorasi peta kota kecil dengan karakter warga yang unik.
+- Dialog bercabang dan sistem reputasi warga.
+- Manajemen inventory petunjuk dan dilema moral di tiap pengiriman.
+
+Umpan Teori (Red Herring):
+Pemain dibuat curiga bahwa ada konspirasi wali kota atau wabah misterius
+yang membuat penduduk kota menghilang satu per satu.
+
+Plot Twist:
+Kota tersebut bukan dikosongkan karena bencana—kota itu adalah kota duplikat,
+dan setiap "paket" yang diantar sejak hari pertama sebenarnya adalah
+memori atau barang kenangan terakhir warga sebelum mereka dihapus/dipindahkan.
+Di hari terakhir, paket terakhir tidak memiliki alamat tujuan. Saat dibuka,
+isinya adalah kartu identitas pemain sendiri dengan tanggal kematian
+3 tahun lalu. Pemain bukan kurir yang bertahan hidup, melainkan entitas/AI
+arsip terakhir yang bertugas merapikan kenangan kota sebelum server dimatikan.
+
+
+--------------------------------------------------------------------
+3. KLINIK DOKTER JUJUR
+--------------------------------------------------------------------
+Genre      : Thriller Investigasi / Comedy-Dark
+Durasi     : 10+ Pasien & Papan Kasus Multi-Babak
+
+Premis:
+Pemain adalah dokter baru di sebuah desa terpencil. Setiap pasien datang
+dengan keluhan fisik sederhana (sakit kepala, susah tidur, luka ringan),
+namun lewat pemeriksaan dan tanya-jawab, pemain sadar semua pasien
+berbohong soal penyebab sakitnya—dan semua kebohongan itu terhubung
+dengan satu kasus orang hilang di desa tersebut.
+
+Gameplay:
+- Sesi wawancara pasien untuk mencari kontradiksi pernyataan.
+- Mini-game pemeriksaan medis sederhana.
+- Papan bukti di ruang kerja untuk menyambungkan benang merah antar pasien.
+
+Umpan Teori (Red Herring):
+Semua petunjuk dan kesaksian seolah mengarah ke satu tokoh berkuasa
+(misalnya Kepala Desa atau pengusaha lokal) sebagai pelaku utama
+hilangnya warga tersebut.
+
+Plot Twist:
+Saat semua bukti disusun di papan investigasi pada babak akhir, terungkap
+bahwa "orang yang hilang" itu adalah diri pemain sendiri sebelum mengalami
+hilang ingatan/operasi. Seluruh warga desa yang dicurigai berbohong
+ternyata bersekongkol untuk melindungi pemain dari masa lalunya yang kelam
+atau pihak luar yang memburunya. Kebohongan mereka dibuat agar pemain
+tidak mengingat trauma yang dulu hampir merenggut nyawanya.
+
+
+--------------------------------------------------------------------
+TIPS PENULISAN PLOT TWIST AGAR TIDAK MUDAH DITEBAK
+--------------------------------------------------------------------
+1. Tanam petunjuk (foreshadowing) di hal sepele: tanggal di struk billing,
+   kalimat aneh NPC yang dikira cuma typo/candaan, atau nama file kecil.
+2. Berikan umpan teori yang kuat di pertengahan game supaya pemain merasa
+   sudah berhasil menebak jalan ceritanya, lalu patahkan di akhir.
+3. Jika dibuat menggunakan Game-Anything (atau AI coding assistant lain),
+   pecah dulu cerita menjadi outline Chapter 1-5 beserta daftar item/petunjuk
+   per chapter agar konsistensi cerita dan durasi game tetap terjaga.
+====================================================================

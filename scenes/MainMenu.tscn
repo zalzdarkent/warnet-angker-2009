@@ -16,81 +16,178 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.025, 0.035, 0.06, 1)
+color = Color(0.024, 0.035, 0.063, 1)
 
-[node name="MenuCard" type="PanelContainer" parent="."]
+[node name="Grid" type="TextureRect" parent="."]
 layout_mode = 1
-anchors_preset = 8
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Glow" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="FooterLine" type="ColorRect" parent="."]
+layout_mode = 1
 anchor_left = 0.5
-anchor_top = 0.5
+anchor_top = 1.0
 anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -340.0
-offset_top = -245.0
-offset_right = 340.0
-offset_bottom = 245.0
+anchor_bottom = 1.0
+offset_left = -640.0
+offset_top = -1.0
+offset_right = 640.0
 grow_horizontal = 2
-grow_vertical = 2
+grow_vertical = 0
+color = Color(0.14, 0.2, 0.29, 1)
 
-[node name="CenterBox" type="VBoxContainer" parent="MenuCard"]
-layout_mode = 2
-theme_override_constants/separation = 14
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 84
+theme_override_constants/margin_top = 64
+theme_override_constants/margin_right = 84
+theme_override_constants/margin_bottom = 56
 
-[node name="Tag" type="Label" parent="MenuCard/CenterBox"]
+[node name="Row" type="HBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.22, 0.74, 0.97, 1)
-theme_override_font_sizes/font_size = 14
-text = "STYLIZED 3D HORROR POV  •  5 MALAM MISTERI"
-horizontal_alignment = 1
+theme_override_constants/separation = 56
 
-[node name="Title" type="Label" parent="MenuCard/CenterBox"]
+[node name="Hero" type="VBoxContainer" parent="Margin/Row"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
-theme_override_font_sizes/font_size = 32
-text = "WARNET ANGKER 2009: SHIFT MALAM"
-horizontal_alignment = 1
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
 
-[node name="Subtitle" type="Label" parent="MenuCard/CenterBox"]
+[node name="TagRow" type="HBoxContainer" parent="Margin/Row/Hero"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.72, 0.82, 1)
-theme_override_font_sizes/font_size = 15
-text = "Jaya Net — 14 Oktober 2009 | Jangan pernah nyalakan PC Nomor 13."
-horizontal_alignment = 1
+theme_override_constants/separation = 12
 
-[node name="Controls" type="Label" parent="MenuCard/CenterBox"]
+[node name="Tag" type="Label" parent="Margin/Row/Hero/TagRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.63, 0.73, 1)
+theme_override_colors/font_color = Color(0.13, 0.83, 0.93, 1)
 theme_override_font_sizes/font_size = 13
+text = "ARSIP 2009 · STYLIZED 3D HORROR POV"
+
+[node name="TagDivider" type="Label" parent="Margin/Row/Hero/TagRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.44, 0.54, 1)
+theme_override_font_sizes/font_size = 13
+text = "/"
+
+[node name="Tag2" type="Label" parent="Margin/Row/Hero/TagRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.44, 0.54, 1)
+theme_override_font_sizes/font_size = 13
+text = "5 MALAM MISTERI"
+
+[node name="AccentLine" type="ColorRect" parent="Margin/Row/Hero"]
+custom_minimum_size = Vector2(64, 3)
+layout_mode = 2
+size_flags_horizontal = 0
+color = Color(0.13, 0.83, 0.93, 1)
+
+[node name="Title" type="Label" parent="Margin/Row/Hero"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.95, 0.99, 1)
+theme_override_font_sizes/font_size = 52
+text = "WARNET ANGKER"
+
+[node name="Title2" type="Label" parent="Margin/Row/Hero"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.13, 0.83, 0.93, 1)
+theme_override_font_sizes/font_size = 30
+text = "2009: SHIFT MALAM"
+
+[node name="Subtitle" type="Label" parent="Margin/Row/Hero"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.67, 0.76, 1)
+theme_override_font_sizes/font_size = 16
+text = "Jaya Net — 14 Oktober 2009. Hujan tidak berhenti, dan PC Nomor 13\nsudah menunggu sejak lama."
+autowrap_mode = 2
+
+[node name="Spacer" type="Control" parent="Margin/Row/Hero"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Meta" type="Label" parent="Margin/Row/Hero"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.44, 0.54, 1)
+theme_override_font_sizes/font_size = 12
+text = "SEKTOR: JAYA NET, JL. MELATI  ·  5 MALAM  ·  2 ENDING  ·  1 RAHASIA"
+
+[node name="Controls" type="Label" parent="Margin/Row/Hero"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.37, 0.46, 1)
+theme_override_font_sizes/font_size = 12
 text = "[WASD] Jalan  ·  [Mouse/Panah] Lihat  ·  [F] Senter  ·  [E] Interaksi  ·  [ESC] Jeda"
+
+[node name="MenuCard" type="PanelContainer" parent="Margin/Row"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+
+[node name="CenterBox" type="VBoxContainer" parent="Margin/Row/MenuCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MenuTag" type="Label" parent="Margin/Row/MenuCard/CenterBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.67, 0.76, 1)
+theme_override_font_sizes/font_size = 12
+text = "OPERATOR TERMINAL · PILIH AKSI"
 horizontal_alignment = 1
 
-[node name="BtnContinue" type="Button" parent="MenuCard/CenterBox"]
+[node name="MenuTitle" type="Label" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.92, 0.95, 0.99, 1)
+theme_override_font_sizes/font_size = 22
+text = "MULAI SHIFT"
+horizontal_alignment = 1
+
+[node name="Divider" type="ColorRect" parent="Margin/Row/MenuCard/CenterBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(0.14, 0.2, 0.29, 1)
+
+[node name="BtnContinue" type="Button" parent="Margin/Row/MenuCard/CenterBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
 text = "Lanjutkan Shift (Continue)"
 
-[node name="BtnNewGame" type="Button" parent="MenuCard/CenterBox"]
+[node name="BtnNewGame" type="Button" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Mulai Shift Baru (New Game)"
+theme_override_font_sizes/font_size = 16
+text = "Mulai Shift Baru"
 
-[node name="BtnSettings" type="Button" parent="MenuCard/CenterBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "Pengaturan (Settings)"
-
-[node name="BtnIntro" type="Button" parent="MenuCard/CenterBox"]
+[node name="BtnSettings" type="Button" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "Putar Ulang Peringatan & Prolog"
+text = "Pengaturan"
 
-[node name="BtnQuit" type="Button" parent="MenuCard/CenterBox"]
+[node name="BtnIntro" type="Button" parent="Margin/Row/MenuCard/CenterBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Putar Ulang Prolog & Peringatan"
+
+[node name="BtnQuit" type="Button" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "Keluar"
 
-[connection signal="pressed" from="MenuCard/CenterBox/BtnContinue" to="." method="_on_continue_pressed"]
-[connection signal="pressed" from="MenuCard/CenterBox/BtnNewGame" to="." method="_on_new_game_pressed"]
-[connection signal="pressed" from="MenuCard/CenterBox/BtnSettings" to="." method="_on_settings_pressed"]
-[connection signal="pressed" from="MenuCard/CenterBox/BtnIntro" to="." method="_on_intro_pressed"]
-[connection signal="pressed" from="MenuCard/CenterBox/BtnQuit" to="." method="_on_quit_pressed"]
+[node name="Footer" type="Label" parent="Margin/Row/MenuCard/CenterBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.37, 0.46, 1)
+theme_override_font_sizes/font_size = 11
+text = "Auto-save aktif · v1.0"
+horizontal_alignment = 1
+
+[connection signal="pressed" from="Margin/Row/MenuCard/CenterBox/BtnContinue" to="." method="_on_continue_pressed"]
+[connection signal="pressed" from="Margin/Row/MenuCard/CenterBox/BtnNewGame" to="." method="_on_new_game_pressed"]
+[connection signal="pressed" from="Margin/Row/MenuCard/CenterBox/BtnSettings" to="." method="_on_settings_pressed"]
+[connection signal="pressed" from="Margin/Row/MenuCard/CenterBox/BtnIntro" to="." method="_on_intro_pressed"]
+[connection signal="pressed" from="Margin/Row/MenuCard/CenterBox/BtnQuit" to="." method="_on_quit_pressed"]

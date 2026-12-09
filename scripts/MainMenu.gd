@@ -1,10 +1,12 @@
 extends Control
 
-@onready var btn_continue: Button = $MenuCard/CenterBox/BtnContinue
-@onready var btn_new_game: Button = $MenuCard/CenterBox/BtnNewGame
-@onready var btn_settings: Button = $MenuCard/CenterBox/BtnSettings
-@onready var btn_intro: Button = $MenuCard/CenterBox/BtnIntro
-@onready var btn_quit: Button = $MenuCard/CenterBox/BtnQuit
+@onready var menu_card: PanelContainer = $Margin/Row/MenuCard
+@onready var btn_continue: Button = $Margin/Row/MenuCard/CenterBox/BtnContinue
+@onready var btn_new_game: Button = $Margin/Row/MenuCard/CenterBox/BtnNewGame
+@onready var btn_settings: Button = $Margin/Row/MenuCard/CenterBox/BtnSettings
+@onready var btn_intro: Button = $Margin/Row/MenuCard/CenterBox/BtnIntro
+@onready var btn_quit: Button = $Margin/Row/MenuCard/CenterBox/BtnQuit
+@onready var hero: VBoxContainer = $Margin/Row/Hero
 
 var settings_modal: SettingsModal
 var confirm_modal: ConfirmDialogModal
@@ -15,12 +17,17 @@ func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	AudioManager.stop_ambient()
 
-	$MenuCard.add_theme_stylebox_override("panel", UITheme.make_panel(Color("#0A0F17", 0.94), Color("#1E3A5F"), 12, 36, 28, 2))
-	UITheme.style_button(btn_continue, Color("#10B981"), Color("#34D399"), Color("#059669"), Color("#041911"), 8, 20, 12)
-	UITheme.style_button(btn_new_game, Color("#0EA5E9"), Color("#38BDF8"), Color("#0284C7"), Color("#04121C"), 8, 20, 12)
-	UITheme.style_button(btn_settings, Color("#1E293B"), Color("#334155"), Color("#0F172A"), Color("#E2E8F0"), 8, 20, 10)
-	UITheme.style_button(btn_intro, Color("#1E293B"), Color("#334155"), Color("#0F172A"), Color("#CBD5E1"), 8, 20, 10)
-	UITheme.style_button(btn_quit, Color("#451A1E"), Color("#7F1D1D"), Color("#2E1013"), Color("#FCA5A5"), 8, 20, 10)
+	$Grid.texture = UITheme.grid_texture(Color(UITheme.BORDER, 0.30), 48)
+	$Glow.texture = UITheme.glow_texture(UITheme.ACCENT_DEEP, 640)
+	$Glow.modulate = Color(1, 1, 1, 0.7)
+
+	menu_card.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(UITheme.SURFACE, 0.92), UITheme.BORDER, UITheme.R_LG, 30, 26))
+	UITheme.button_variant(btn_continue, UITheme.ButtonVariant.SUCCESS)
+	UITheme.button_variant(btn_new_game, UITheme.ButtonVariant.PRIMARY)
+	UITheme.button_variant(btn_settings, UITheme.ButtonVariant.SECONDARY)
+	UITheme.button_variant(btn_intro, UITheme.ButtonVariant.GHOST)
+	UITheme.button_variant(btn_quit, UITheme.ButtonVariant.GHOST)
 
 	settings_modal = SettingsModal.new()
 	add_child(settings_modal)
@@ -30,10 +37,18 @@ func _ready() -> void:
 	confirm_modal.confirmed.connect(_on_confirm_accepted)
 
 	_refresh_save_state()
+	_play_entrance()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_ask_quit()
+
+func _play_entrance() -> void:
+	for i in range(hero.get_child_count()):
+		var child := hero.get_child(i) as CanvasItem
+		if child:
+			UITheme.fade_in(child, 0.4, 0.05 * i)
+	UITheme.pop_in(menu_card, 0.32)
 
 func _refresh_save_state() -> void:
 	var summary := GameState.get_save_summary()
@@ -41,7 +56,7 @@ func _refresh_save_state() -> void:
 		btn_continue.visible = false
 	else:
 		btn_continue.visible = true
-		btn_continue.text = "Lanjutkan Shift — Malam %d (Total Kas Rp %d)" % [
+		btn_continue.text = "Lanjutkan Shift  ·  Malam %d\nKas total Rp %d" % [
 			int(summary["night"]), int(summary["money"])
 		]
 
@@ -59,7 +74,7 @@ func _on_new_game_pressed() -> void:
 		_pending_action = "new_game"
 		confirm_modal.ask(
 			"TIMPA PROGRES SEBELUMNYA?",
-			"Terdapat progres tersimpan di Malam %d (Kas Rp %d).\nMemulai Shift Baru akan menghapus progres lama." % [
+			"Terdapat progres tersimpan di Malam %d (Kas Rp %d).\nMemulai shift baru akan menghapus progres lama." % [
 				int(summary["night"]), int(summary["money"])
 			],
 			"Ya, Mulai Shift Baru",
