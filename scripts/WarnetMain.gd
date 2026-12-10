@@ -443,23 +443,67 @@ func _play_scare(kind: String) -> void:
 		return
 	_scare_cd = 16.0
 	_scare_timer = randf_range(70.0, 120.0)
-	AudioManager.play_sfx("horror", -1.0)
-	player.shake(0.065, 0.45)
-	warnet.flicker(0.55)
+
+	# Layered audio slam (piercing shriek + sub-bass power-down thud)
+	AudioManager.play_sfx("horror", 4.0)
+	AudioManager.play_sfx("power_down", 1.0)
+
+	# Violent camera shake, total room blackout & strobe flash
+	player.shake(0.085, 0.85)
+	warnet.flicker(1.1)
 	_flash_scare(kind)
-	if kind != "flash":
-		var fwd := -player.global_transform.basis.z
-		var fig := warnet.spawn_scare_figure(player.global_position + fwd * 2.4, player.global_position)
+
+	# FOV snap punch (zoom in hard on impact, rebound smoothly)
+	var cam := player.camera
+	if cam:
+		var base_fov := cam.fov
+		var ft := create_tween()
+		ft.tween_property(cam, "fov", base_fov - 22.0, 0.07).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		ft.tween_interval(0.55)
+		ft.tween_property(cam, "fov", base_fov, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	# Chromatic aberration + film grain glitch spike on HorrorFilter
+	var sm := horror_filter.material as ShaderMaterial
+	if sm:
+		var gt := create_tween().set_parallel(true)
+		gt.tween_method(func(v: float) -> void: sm.set_shader_parameter("aberration", v), 0.016, 0.0010, 0.85)
+		gt.tween_method(func(v: float) -> void: sm.set_shader_parameter("grain_strength", v), 0.16, 0.05, 0.85)
+
+	if kind != "flash" and cam:
+		var cam_pos := cam.global_position
+		var fwd := -cam.global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length_squared() < 0.001:
+			fwd = -player.global_transform.basis.z
+		fwd = fwd.normalized()
+
+		var start_pos := cam_pos + fwd * 2.15
+		var lunge_pos := cam_pos + fwd * 0.92
+		var base_y := cam_pos.y - 1.76
+		var fig := warnet.spawn_scare_figure(start_pos, cam_pos)
 		if fig:
 			var t := create_tween()
-			t.tween_interval(0.32)
+			# Fast brutal lunge straight into the player's face!
+			t.tween_property(fig, "global_position", Vector3(lunge_pos.x, base_y, lunge_pos.z), 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+			# Unnatural erratic horror twitching right in front of the camera (head stays dead-center!)
+			for step_i in range(6):
+				var tilt := deg_to_rad(3.2 if step_i % 2 == 0 else -3.5)
+				var jitter := Vector3(randf_range(-0.04, 0.04), randf_range(-0.03, 0.03), 0.0)
+				t.tween_property(fig, "rotation:z", tilt, 0.065)
+				t.parallel().tween_property(fig, "global_position", Vector3(lunge_pos.x, base_y, lunge_pos.z) + jitter, 0.065)
+			t.tween_interval(0.20)
 			t.tween_callback(func() -> void:
 				if is_instance_valid(fig):
 					fig.queue_free()
 			)
 
 func _flash_scare(kind: String) -> void:
-	var peak := Color(0.95, 0.97, 1.0, 0.62) if kind == "flash" else Color(0.9, 0.93, 1.0, 0.42)
-	scare_flash.color = peak
+	# Harsh horror strobe: blood-red -> stark white -> pitch blackout -> crimson decay
 	var t := create_tween()
-	t.tween_property(scare_flash, "color", Color(peak.r, peak.g, peak.b, 0.0), 0.42)
+	var peak_a := 0.72 if kind == "flash" else 0.52
+	t.tween_property(scare_flash, "color", Color(0.85, 0.05, 0.04, peak_a), 0.03)
+	t.tween_property(scare_flash, "color", Color(0.0, 0.0, 0.0, 0.0), 0.05)
+	t.tween_property(scare_flash, "color", Color(1.0, 0.96, 0.94, peak_a * 0.9), 0.03)
+	t.tween_property(scare_flash, "color", Color(0.02, 0.0, 0.0, 0.75), 0.06)
+	t.tween_property(scare_flash, "color", Color(0.65, 0.04, 0.04, peak_a * 0.6), 0.05)
+	t.tween_property(scare_flash, "color", Color(0.4, 0.0, 0.0, 0.0), 0.55)

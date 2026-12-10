@@ -36,6 +36,7 @@ const SCENE_PATHS := {
 	"snack": "res://models/snack_rack.glb",
 	"dispenser": "res://models/water_dispenser.glb",
 	"ac": "res://models/ac_unit.glb",
+	"ghost": "res://models/ghost_entity.glb",
 	"clock": "res://models/wall_clock.glb",
 	"bin": "res://models/trash_bin.glb",
 	"pipe": "res://models/wall_pipe.glb",
@@ -708,20 +709,25 @@ func flicker(duration: float = 0.5) -> void:
 	_blackout = maxf(_blackout, duration)
 
 func spawn_scare_figure(pos: Vector3, look_pos: Vector3) -> Node3D:
-	var ps: PackedScene = _packed_models.get("npc")
+	var ps: PackedScene = _packed_models.get("ghost", _packed_models.get("npc"))
 	if ps == null:
 		return null
 	var inst := ps.instantiate() as Node3D
-	inst.scale = Vector3(1.1, 1.14, 1.1)
+	inst.scale = Vector3(1.06, 1.08, 1.06)
 	add_child(inst)
-	inst.global_position = Vector3(pos.x, 0.0, pos.z)
+	# Align ghost eye height (1.65m * 1.08 ~= 1.78m) dead-level with camera eye level
+	inst.global_position = Vector3(pos.x, look_pos.y - 1.76, pos.z)
 	var look := Vector3(look_pos.x, inst.global_position.y, look_pos.z)
 	if look.distance_to(inst.global_position) > 0.05:
 		inst.look_at(look, Vector3.UP)
-	var black := StandardMaterial3D.new()
-	black.albedo_color = Color(0.006, 0.006, 0.008)
-	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_blacken(inst, black)
+
+	# Dramatic under-lit horror light so hollow eyes & screaming teeth pop without blowing out
+	var face_light := OmniLight3D.new()
+	face_light.position = Vector3(0.0, 1.44, -0.58)
+	face_light.light_color = Color(0.85, 0.92, 0.88)
+	face_light.light_energy = 0.65
+	face_light.omni_range = 2.6
+	inst.add_child(face_light)
 	return inst
 
 func _blacken(node: Node, mat: Material) -> void:
