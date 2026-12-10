@@ -18,6 +18,7 @@ extends Node3D
 @onready var notif_lbl: Label = $HUD/GameplayHUD/NotifPanel/NotifRow/NotifLabel
 @onready var controls_panel: PanelContainer = $HUD/GameplayHUD/ControlsPanel
 @onready var controls_lbl: Label = $HUD/GameplayHUD/ControlsPanel/ControlsLabel
+@onready var scare_flash: ColorRect = $HUD/ScareFlash
 
 var operator_os: OperatorOS
 var repair_ui: RepairMinigame
@@ -34,6 +35,9 @@ var _notif_running: bool = false
 var _clock_base: int = 23 * 60 + 10
 var _clock_elapsed: float = 0.0
 var _hud_clock_shown: int = -1
+var _scare_cd: float = 0.0
+var _scare_timer: float = 60.0
+var _seen_backroom: bool = false
 
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
@@ -46,6 +50,8 @@ func _ready() -> void:
 	operator_os = OperatorOS.new()
 	$HUD.add_child(operator_os)
 	operator_os.closed.connect(_resume_player)
+	operator_os.scare_requested.connect(_on_scare_requested)
+	operator_os.setup_cctv(get_world_3d())
 
 	repair_ui = RepairMinigame.new()
 	$HUD.add_child(repair_ui)
@@ -95,6 +101,7 @@ func _ready() -> void:
 	else:
 		_on_night_started(GameState.current_night)
 
+	_scare_timer = randf_range(55.0, 85.0)
 	_refresh_all()
 	player.set_active(true)
 
@@ -106,17 +113,35 @@ func _notification(what: int) -> void:
 		_ask_leave("quit")
 
 func _style_hud() -> void:
-	top_left_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color(UITheme.SURFACE, 0.88), UITheme.BORDER, UITheme.R_MD, 16, 10))
-	prompt_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color(UITheme.SURFACE, 0.94), Color(UITheme.ACCENT, 0.55), UITheme.R_MD, 18, 8))
-	notif_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color("#1A1305", 0.94), Color(UITheme.AMBER, 0.55), UITheme.R_MD, 18, 10))
-	controls_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color(UITheme.BG, 0.78), UITheme.BORDER_SOFT, UITheme.R_MD, 14, 8))
+	# Minimalist indie-horror objective: transparent backdrop, thin blood-red left rule, drop shadows
+	var obj_sb := StyleBoxFlat.new()
+	obj_sb.bg_color = Color(0.02, 0.015, 0.012, 0.28)
+	obj_sb.border_color = Color(UITheme.ACCENT, 0.80)
+	obj_sb.border_width_left = 2
+	obj_sb.content_margin_left = 12
+	obj_sb.content_margin_right = 12
+	obj_sb.content_margin_top = 6
+	obj_sb.content_margin_bottom = 6
+	top_left_panel.add_theme_stylebox_override("panel", obj_sb)
 
-	money_bar.add_theme_stylebox_override("background", UITheme.panel_box(UITheme.SURFACE_3, UITheme.BORDER_SOFT, 3, 0, 3))
-	money_bar.add_theme_stylebox_override("fill", UITheme.panel_box(UITheme.SUCCESS, UITheme.SUCCESS, 3, 0, 3))
+	for lbl in [chapter_lbl, clock_lbl, night_money_lbl, money_lbl]:
+		lbl.add_theme_font_override("font", UITheme.mono_font())
+		lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		lbl.add_theme_constant_override("shadow_offset_x", 1)
+		lbl.add_theme_constant_override("shadow_offset_y", 1)
+	hud_info.add_theme_font_override("font", UITheme.display_font())
+	hud_info.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
+	hud_info.add_theme_constant_override("shadow_offset_x", 1)
+	hud_info.add_theme_constant_override("shadow_offset_y", 2)
+
+	# Hide RPG-style progress bar and bottom WASD bar (controls live in Settings > Kontrol)
+	money_bar.visible = false
+	controls_panel.visible = false
+
+	prompt_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(0.03, 0.02, 0.018, 0.72), Color(UITheme.BORDER, 0.65), UITheme.R_SM, 14, 6))
+	notif_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color("#18100A", 0.88), Color(UITheme.AMBER, 0.50), UITheme.R_SM, 16, 8))
 
 	prompt_panel.visible = false
 	prompt_panel.modulate.a = 1.0
@@ -128,6 +153,17 @@ func _apply_visual_settings() -> void:
 		horror_filter.visible = SettingsManager.retro_shader_enabled
 
 func _process(delta: float) -> void:
+	_scare_cd = maxf(0.0, _scare_cd - delta)
+	if _scare_cd <= 0.0 and _scare_timer > 0.0:
+		_scare_timer -= delta
+		if _scare_timer <= 0.0:
+			_scare_timer = randf_range(70.0, 120.0)
+			_play_scare("figure" if randf() < 0.7 else "flash")
+
+	if GameState.current_night >= 2 and not _seen_backroom and player.global_position.z < -7.35:
+		_seen_backroom = true
+		_play_scare("figure")
+
 	_clock_elapsed += delta
 	if GameState.current_night != 4:
 		var total := _clock_base + int(_clock_elapsed / 4.0)
@@ -217,9 +253,9 @@ func _refresh_all() -> void:
 	if GameState.current_night == 5:
 		objective = "Jalan ke PC 13 di pojok kanan belakang dan nyalakan!"
 	elif GameState.power_out:
-		objective = "Listrik padam! Nyalakan Panel MCB di dinding belakang."
+		objective = "Listrik padam! Nyalakan Panel MCB di ruang belakang."
 	elif GameState.router_broken:
-		objective = "Koneksi putus! Restart Router di pojok kiri belakang."
+		objective = "Koneksi putus! Restart Router di ruang belakang (gudang)."
 	elif GameState.shift_ready_to_end:
 		objective = "Shift selesai! Buka PC Operator -> klik Tutup Shift."
 	else:
@@ -319,6 +355,8 @@ func _resume_player() -> void:
 func _on_repair_finished(target_id: String) -> void:
 	GameState.mark_repaired(target_id)
 	_resume_player()
+	if randf() < 0.35:
+		_play_scare("figure")
 
 func _on_return_to_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
@@ -343,6 +381,11 @@ func _on_object_interacted(interaction_id: String) -> void:
 		_pause_player()
 		if GameState.current_night < 5:
 			AudioManager.play_sfx("horror", -8.0)
+			if SettingsManager.jump_scares_enabled and _scare_cd <= 0.0:
+				_scare_cd = 18.0
+				warnet.flicker(0.5)
+				player.shake(0.05, 0.4)
+				_flash_scare("flash")
 			dialogue_ui.open("PC 13 (TERSEGEL)", [
 				"Lakban kuning bertuliskan: 'RUSAK - JANGAN PERNAH DINYALAKAN'.",
 				"Aneh... kabel power-nya terasa hangat saat disentuh."
@@ -388,3 +431,35 @@ func _on_object_interacted(interaction_id: String) -> void:
 			dialogue_ui.open(c["name"], [
 				"Sudah beres, silakan proses billing saya di PC Operator."
 			])
+
+
+func _on_scare_requested(_kind: String) -> void:
+	_play_scare("figure")
+
+func _play_scare(kind: String) -> void:
+	if not SettingsManager.jump_scares_enabled or _scare_cd > 0.0:
+		return
+	if operator_os.visible or pause_menu.visible or ending_ui.visible or dialogue_ui.visible:
+		return
+	_scare_cd = 16.0
+	_scare_timer = randf_range(70.0, 120.0)
+	AudioManager.play_sfx("horror", -1.0)
+	player.shake(0.065, 0.45)
+	warnet.flicker(0.55)
+	_flash_scare(kind)
+	if kind != "flash":
+		var fwd := -player.global_transform.basis.z
+		var fig := warnet.spawn_scare_figure(player.global_position + fwd * 2.4, player.global_position)
+		if fig:
+			var t := create_tween()
+			t.tween_interval(0.32)
+			t.tween_callback(func() -> void:
+				if is_instance_valid(fig):
+					fig.queue_free()
+			)
+
+func _flash_scare(kind: String) -> void:
+	var peak := Color(0.95, 0.97, 1.0, 0.62) if kind == "flash" else Color(0.9, 0.93, 1.0, 0.42)
+	scare_flash.color = peak
+	var t := create_tween()
+	t.tween_property(scare_flash, "color", Color(peak.r, peak.g, peak.b, 0.0), 0.42)

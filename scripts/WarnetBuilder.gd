@@ -6,6 +6,7 @@ signal object_interacted(interaction_id: String)
 var ceiling_lights: Array[OmniLight3D] = []
 var flicker_light: OmniLight3D
 var flicker_tube_mats: Array[StandardMaterial3D] = []
+var backroom_light: OmniLight3D
 var pc13_light: OmniLight3D
 var pc13_screen_mat: StandardMaterial3D
 var pc13_screen_mesh: MeshInstance3D
@@ -19,6 +20,7 @@ var _mem_roots: Dictionary = {}
 var _anim_time: float = 0.0
 
 var _flicker_timer: float = 0.0
+var _blackout: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 const SCENE_PATHS := {
@@ -47,6 +49,7 @@ func _ready() -> void:
 		_packed_models[k] = load(SCENE_PATHS[k])
 
 	_build_room_shell()
+	_build_back_room()
 	_build_posters()
 	_build_operator_counter()
 	_build_booths()
@@ -67,6 +70,18 @@ func _process(delta: float) -> void:
 		var npc: Node3D = customer_nodes[pc_num]
 		if npc.visible:
 			npc.position.y = sin(_anim_time * 1.7 + float(pc_num)) * 0.005
+
+	if _blackout > 0.0:
+		_blackout -= delta
+		for l in ceiling_lights:
+			l.light_energy = 0.02
+		if pc13_light:
+			pc13_light.light_energy = 0.0
+		if backroom_light:
+			backroom_light.light_energy = 0.02
+		if _blackout <= 0.0:
+			refresh_visuals()
+		return
 	for fid in _mem_roots.keys():
 		var marker: Node3D = _mem_roots[fid]
 		if is_instance_valid(marker):
@@ -77,7 +92,7 @@ func _process(delta: float) -> void:
 	_flicker_timer -= delta
 	if _flicker_timer <= 0.0:
 		var is_dim := _rng.randf() < 0.22
-		var target_energy := 0.25 if is_dim else (0.35 if GameState.current_night >= 5 else 1.35)
+		var target_energy := 0.25 if is_dim else (0.35 if GameState.current_night >= 5 else 1.7)
 		flicker_light.light_energy = target_energy
 		for m in flicker_tube_mats:
 			m.emission_energy_multiplier = 0.4 if is_dim else 2.2
@@ -316,6 +331,9 @@ func _part_kind(n: String) -> String:
 	return ""
 
 func _apply_detail(root: Node, key: String) -> void:
+	# Materials/textures now ship inside the glTF (models_src/horror_polish.py);
+	# no runtime override needed any more.
+	return
 	if key == "npc":
 		return
 	for child in root.get_children():
@@ -367,27 +385,24 @@ func _add_interact_box(parent: Node3D, pos: Vector3, size: Vector3, interact_id:
 	parent.add_child(inter)
 	return inter
 
-func _add_sign_plate(parent: Node3D, pos: Vector3, rot_y_deg: float, size: Vector2, bg_col: Color, txt: String, txt_col: Color, font_px: int = 28) -> void:
+func _add_sign_plate(parent: Node3D, pos: Vector3, rot_y_deg: float, _size: Vector2, _bg_col: Color, txt: String, txt_col: Color, font_px: int = 28) -> void:
+	# Painted lettering: no backing plate, shaded so it reads as part of the surface.
 	var holder := Node3D.new()
 	holder.position = pos
 	holder.rotation_degrees.y = rot_y_deg
 	parent.add_child(holder)
 
-	var plate := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(size.x, size.y, 0.015)
-	plate.mesh = bm
-	plate.material_override = _make_mat(bg_col, 0.65)
-	holder.add_child(plate)
-
 	var lbl := Label3D.new()
 	lbl.text = txt
-	lbl.position = Vector3(0, 0, 0.012)
+	lbl.position = Vector3(0, 0, -0.008)
 	lbl.modulate = txt_col
 	lbl.font_size = font_px
-	lbl.pixel_size = 0.0045
+	lbl.pixel_size = 0.0038
+	lbl.shaded = true
 	lbl.double_sided = false
 	lbl.no_depth_test = false
+	lbl.outline_size = 0
+	lbl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	holder.add_child(lbl)
 
 func _build_room_shell() -> void:
@@ -398,14 +413,18 @@ func _build_room_shell() -> void:
 	# Room: 10m wide (x: -5..+5), 14.4m long (z: -7.2..+7.2), 3.4m tall
 	_add_wall_box(Vector3(0, -0.1, 0), Vector3(10.2, 0.2, 14.6), floor_mat)
 	_add_wall_box(Vector3(0, 3.5, 0), Vector3(10.2, 0.2, 14.6), ceil_mat)
-	_add_wall_box(Vector3(0, 1.7, -7.3), Vector3(10.4, 3.6, 0.2), wall_mat)  # Back wall
+	# Back wall with a doorway into the storage room
+	_add_wall_box(Vector3(-3.0, 1.7, -7.3), Vector3(4.4, 3.6, 0.2), wall_mat)
+	_add_wall_box(Vector3(3.0, 1.7, -7.3), Vector3(4.4, 3.6, 0.2), wall_mat)
+	_add_wall_box(Vector3(0, 3.15, -7.3), Vector3(1.6, 0.7, 0.2), wall_mat)
 	_add_wall_box(Vector3(0, 1.7, 7.3), Vector3(10.4, 3.6, 0.2), wall_mat)   # Front entrance wall
 	_add_wall_box(Vector3(-5.1, 1.7, 0), Vector3(0.2, 3.6, 14.8), wall_mat)  # Left wall
 	_add_wall_box(Vector3(5.1, 1.7, 0), Vector3(0.2, 3.6, 14.8), wall_mat)   # Right wall
 
 	# Baseboards (listplank) along the walls
 	var base_mat := _make_mat(Color(0.16, 0.15, 0.14), 0.6)
-	_add_wall_box(Vector3(0, 0.08, -7.16), Vector3(10.2, 0.16, 0.08), base_mat)
+	_add_wall_box(Vector3(-3.0, 0.08, -7.16), Vector3(4.2, 0.16, 0.08), base_mat)
+	_add_wall_box(Vector3(3.0, 0.08, -7.16), Vector3(4.2, 0.16, 0.08), base_mat)
 	_add_wall_box(Vector3(-4.98, 0.08, 0), Vector3(0.08, 0.16, 14.6), base_mat)
 	_add_wall_box(Vector3(4.98, 0.08, 0), Vector3(0.08, 0.16, 14.6), base_mat)
 
@@ -420,8 +439,8 @@ func _build_room_shell() -> void:
 
 func _build_posters() -> void:
 	_add_sign_plate(self, Vector3(-4.97, 1.85, 4.6), 90.0, Vector2(0.95, 0.65), Color(0.11, 0.19, 0.30), "PAKET MALAM\n22:00 - 06:00\nRp 10.000", Color(0.98, 0.88, 0.35), 24)
-	_add_sign_plate(self, Vector3(4.97, 1.85, 3.2), -90.0, Vector2(0.85, 0.55), Color(0.25, 0.08, 0.08), "DILARANG MEROKOK\n& DOWNLOAD BERAT", Color(1.0, 0.82, 0.82), 22)
-	_add_sign_plate(self, Vector3(0.8, 1.9, -7.17), 0.0, Vector2(1.2, 0.65), Color(0.16, 0.15, 0.12), "PERINGATAN:\nJANGAN NYALAKAN PC 13\nHUBUNGI OPERATOR", Color(0.96, 0.32, 0.28), 22)
+	_add_sign_plate(self, Vector3(4.97, 1.85, 3.2), -90.0, Vector2(0.85, 0.55), Color(0.25, 0.08, 0.08), "DILARANG MEROKOK\n& DOWNLOAD BERAT", Color(0.55, 0.10, 0.10), 22)
+	_add_sign_plate(self, Vector3(2.7, 1.9, -7.17), 0.0, Vector2(1.2, 0.65), Color(0.16, 0.15, 0.12), "PERINGATAN:\nJANGAN NYALAKAN PC 13\nHUBUNGI OPERATOR", Color(0.96, 0.32, 0.28), 22)
 
 func _build_operator_counter() -> void:
 	# Placed at x=2.0, z=4.3 rotated 180° so monitor faces operator at z=5.4 looking toward -Z aisle
@@ -459,10 +478,15 @@ func _build_operator_counter() -> void:
 	op_scr.position = Vector3(-0.1, 1.178, 0.008)
 	op_scr.rotation_degrees.y = 180.0
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.12, 0.52, 0.92)
+	var op_tex := _make_crt_screen_texture(0)
+	smat.albedo_color = Color(0.45, 0.48, 0.52)
+	smat.albedo_texture = op_tex
+	smat.roughness = 0.22
 	smat.emission_enabled = true
-	smat.emission = Color(0.15, 0.62, 1.0)
-	smat.emission_energy_multiplier = 1.6
+	smat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	smat.emission = Color(0.92, 0.97, 1.0)
+	smat.emission_texture = op_tex
+	smat.emission_energy_multiplier = 0.85
 	op_scr.material_override = smat
 	root.add_child(op_scr)
 
@@ -470,7 +494,7 @@ func _build_operator_counter() -> void:
 	var desk_light := OmniLight3D.new()
 	desk_light.position = Vector3(-0.68, 1.25, 0.05)
 	desk_light.light_color = Color(1.0, 0.76, 0.45)
-	desk_light.light_energy = 1.35
+	desk_light.light_energy = 0.7
 	desk_light.omni_range = 3.8
 	root.add_child(desk_light)
 
@@ -516,17 +540,19 @@ func _create_booth(pc_num: int, pos: Vector3, rot_y_deg: float) -> void:
 		"[E] Periksa PC %02d / Bicara dengan Pelanggan" % pc_num
 	)
 
-	# Glowing CRT screen quad flush inside booth monitor bezel
+	# Glowing CRT screen quad flush in front of booth monitor glass (facing -Z toward seated customer)
 	var scr := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.32, 0.24)
+	q.size = Vector2(0.328, 0.246)
 	scr.mesh = q
-	scr.position = Vector3(0.02, 1.02, 0.028)
+	scr.position = Vector3(0.02, 1.015, -0.032)
 	scr.rotation_degrees.y = 180.0
 	var scr_mat := StandardMaterial3D.new()
-	scr_mat.albedo_color = Color(0.08, 0.16, 0.22)
+	scr_mat.albedo_color = Color(0.025, 0.032, 0.035)
+	scr_mat.roughness = 0.14
 	scr_mat.emission_enabled = true
-	scr_mat.emission = Color(0.22, 0.62, 0.85)
+	scr_mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	scr_mat.emission = Color(0.92, 0.97, 1.0)
 	scr_mat.emission_energy_multiplier = 0.0
 	scr.material_override = scr_mat
 	root.add_child(scr)
@@ -612,23 +638,114 @@ func _build_pc13() -> void:
 	pc13_light.omni_range = 4.8
 	root.add_child(pc13_light)
 
+func _build_back_room() -> void:
+	var wall_mat := _make_wall_material()
+	var floor_mat := _make_floor_material()
+	var ceil_mat := _make_ceiling_material()
+	var wood := _make_wood_material()
+	var frame_mat := _make_mat(Color(0.12, 0.11, 0.10), 0.7)
+
+	# Floor, ceiling and walls of the 6 x 4.7 m storage room
+	_add_wall_box(Vector3(0, -0.1, -9.65), Vector3(6.4, 0.2, 4.9), floor_mat)
+	_add_wall_box(Vector3(0, 3.5, -9.65), Vector3(6.4, 0.2, 4.9), ceil_mat)
+	_add_wall_box(Vector3(-3.1, 1.7, -9.65), Vector3(0.2, 3.6, 4.9), wall_mat)
+	_add_wall_box(Vector3(3.1, 1.7, -9.65), Vector3(0.2, 3.6, 4.9), wall_mat)
+	_add_wall_box(Vector3(0, 1.7, -12.05), Vector3(6.4, 3.6, 0.2), wall_mat)
+
+	# Door frame
+	_add_wall_box(Vector3(-0.82, 1.4, -7.3), Vector3(0.12, 2.8, 0.26), frame_mat)
+	_add_wall_box(Vector3(0.82, 1.4, -7.3), Vector3(0.12, 2.8, 0.26), frame_mat)
+	_add_wall_box(Vector3(0, 2.86, -7.3), Vector3(1.76, 0.12, 0.26), frame_mat)
+
+	# Crates and shelves
+	_add_wall_box(Vector3(-2.2, 0.36, -10.7), Vector3(0.72, 0.72, 0.72), wood)
+	_add_wall_box(Vector3(-2.15, 0.55, -9.9), Vector3(0.6, 0.5, 0.6), wood)
+	_add_wall_box(Vector3(-2.2, 1.0, -10.72), Vector3(0.56, 0.56, 0.56), wood)
+	_add_wall_box(Vector3(2.3, 0.5, -11.2), Vector3(0.9, 1.0, 0.8), wood)
+	# Shelving unit: two uprights and three boards
+	for sx in [-2.98, -2.72]:
+		_add_wall_box(Vector3(sx, 1.2, -8.6), Vector3(0.08, 2.4, 1.6), wood)
+	for sz in [-9.35, -8.6, -7.85]:
+		_add_wall_box(Vector3(-2.85, 0.35, sz), Vector3(0.5, 0.06, 1.5), wood)
+	_add_wall_box(Vector3(-2.85, 1.1, -9.3), Vector3(0.4, 0.34, 0.5), wood)
+
+	# Hanging bulb
+	var cable := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.01
+	cyl.bottom_radius = 0.01
+	cyl.height = 0.9
+	cable.mesh = cyl
+	cable.position = Vector3(0, 2.95, -9.3)
+	var wire_mat := _make_mat(Color(0.08, 0.08, 0.08), 0.9)
+	cable.material_override = wire_mat
+	add_child(cable)
+	var bulb := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.055
+	sph.height = 0.11
+	bulb.mesh = sph
+	bulb.position = Vector3(0, 2.48, -9.3)
+	var bulb_mat := _make_mat(Color(1.0, 0.85, 0.6), 0.4)
+	bulb_mat.emission_enabled = true
+	bulb_mat.emission = Color(1.0, 0.78, 0.45)
+	bulb_mat.emission_energy_multiplier = 2.2
+	bulb.material_override = bulb_mat
+	add_child(bulb)
+	backroom_light = OmniLight3D.new()
+	backroom_light.position = Vector3(0, 2.42, -9.3)
+	backroom_light.light_color = Color(1.0, 0.82, 0.55)
+	backroom_light.light_energy = 0.85
+	backroom_light.omni_range = 5.4
+	add_child(backroom_light)
+
+	_add_sign_plate(self, Vector3(0, 3.08, -7.19), 0.0, Vector2(0.8, 0.22), Color(0.08, 0.1, 0.12), "GUDANG / SERVER", Color(0.75, 0.85, 0.95), 20)
+	_spawn_glb("bin", self, Vector3(2.45, 0.0, -7.85), 0.0)
+	_spawn_glb("pipe", self, Vector3(2.99, -3.4, 0.0), 180.0)
+
+func flicker(duration: float = 0.5) -> void:
+	_blackout = maxf(_blackout, duration)
+
+func spawn_scare_figure(pos: Vector3, look_pos: Vector3) -> Node3D:
+	var ps: PackedScene = _packed_models.get("npc")
+	if ps == null:
+		return null
+	var inst := ps.instantiate() as Node3D
+	inst.scale = Vector3(1.1, 1.14, 1.1)
+	add_child(inst)
+	inst.global_position = Vector3(pos.x, 0.0, pos.z)
+	var look := Vector3(look_pos.x, inst.global_position.y, look_pos.z)
+	if look.distance_to(inst.global_position) > 0.05:
+		inst.look_at(look, Vector3.UP)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.006, 0.006, 0.008)
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_blacken(inst, black)
+	return inst
+
+func _blacken(node: Node, mat: Material) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).material_override = mat
+		_blacken(child, mat)
+
 func _build_utility_props() -> void:
-	# Router Rack on left wall near back corner (x=-4.88, z=-5.4), facing +X
+	# Router rack in the storage room, right wall facing -X
 	var r_root := Node3D.new()
-	r_root.position = Vector3(-4.88, 1.1, -5.4)
+	r_root.position = Vector3(2.86, 1.1, -8.4)
 	r_root.rotation_degrees.y = -90.0
 	add_child(r_root)
 	_spawn_glb("router", r_root, Vector3.ZERO, 0.0)
-	_add_interact_box(r_root, Vector3(0, 0.26, -0.05), Vector3(0.55, 0.65, 0.45), "router", "[E] Periksa / Restart Router Server")
+	_add_interact_box(r_root, Vector3(0, 0.26, -0.05), Vector3(0.55, 0.65, 0.45), "router", "[E] Restart Router Server (ruang belakang)")
 	_add_sign_plate(r_root, Vector3(0, 0.66, -0.05), 180.0, Vector2(0.55, 0.16), Color(0.06, 0.12, 0.08), "ROUTER SERVER", Color(0.45, 0.95, 0.55), 22)
 
-	# Electrical Breaker Panel on back wall (x=-1.4, z=-7.12), facing +Z
+	# Breaker panel on the storage back wall, facing +Z
 	var b_root := Node3D.new()
-	b_root.position = Vector3(-1.4, 1.15, -7.12)
+	b_root.position = Vector3(0.9, 1.15, -11.92)
 	b_root.rotation_degrees.y = 180.0
 	add_child(b_root)
 	_spawn_glb("breaker", b_root, Vector3.ZERO, 0.0)
-	_add_interact_box(b_root, Vector3(0, 0.28, -0.05), Vector3(0.55, 0.68, 0.35), "breaker", "[E] Panel MCB Listrik")
+	_add_interact_box(b_root, Vector3(0, 0.28, -0.05), Vector3(0.55, 0.68, 0.35), "breaker", "[E] Panel MCB (ruang belakang)")
 	_add_sign_plate(b_root, Vector3(0, 0.68, -0.04), 180.0, Vector2(0.56, 0.16), Color(0.18, 0.14, 0.05), "PANEL MCB", Color(1.0, 0.85, 0.3), 22)
 
 func _build_ceiling_and_cctv() -> void:
@@ -637,8 +754,8 @@ func _build_ceiling_and_cctv() -> void:
 		var l_inst := _spawn_glb("lamp", self, Vector3(0.0, 3.32, lamp_z[i]), 90.0)
 		var l := OmniLight3D.new()
 		l.position = Vector3(0.0, 3.05, lamp_z[i])
-		l.light_color = Color(0.74, 0.88, 1.0)
-		l.light_energy = 1.35
+		l.light_color = Color(0.74, 0.95, 0.8)
+		l.light_energy = 1.7
 		l.omni_range = 8.5
 		add_child(l)
 		ceiling_lights.append(l)
@@ -647,21 +764,109 @@ func _build_ceiling_and_cctv() -> void:
 			l.shadow_enabled = true
 			_collect_emissive_mats(l_inst, flicker_tube_mats)
 
-	# Security cameras in corners
-	_spawn_glb("cctv", self, Vector3(-4.65, 2.9, 6.75), -135.0)
-	_spawn_glb("cctv", self, Vector3(4.65, 2.9, -6.75), 35.0)
+	# Security cameras: spawn all 3 physical CCTVs matching OperatorOS.CCTV_CAMS and orient each lens to its exact look target
+	var mount_mat := _make_mat(Color(0.14, 0.15, 0.17), 0.55)
+	for i in range(OperatorOS.CCTV_CAMS.size()):
+		var cam_cfg: Dictionary = OperatorOS.CCTV_CAMS[i]
+		var cam_pos: Vector3 = cam_cfg["pos"]
+		var cam_look: Vector3 = cam_cfg["look"]
+		var cctv_node := _spawn_glb("cctv", self, cam_pos, 0.0)
+		if cctv_node:
+			cctv_node.look_at(cam_look, Vector3.UP, true)
+		if i == 2:
+			# Ceiling drop-mount pole for CAM 03 (above aisle near PC 13)
+			var pole_h := maxf(0.05, 3.4 - cam_pos.y)
+			_add_wall_box(Vector3(cam_pos.x, cam_pos.y + pole_h * 0.5, cam_pos.z), Vector3(0.05, pole_h, 0.05), mount_mat)
 
 func _build_set_dressing() -> void:
 	# 2009 warnet dressing: snack rack and water dispenser near the entrance,
 	# a desk fan on the counter and a wall clock frozen at 23:45.
 	_spawn_glb("snack", self, Vector3(-4.55, 0.0, 6.2), -90.0)
 	_spawn_glb("dispenser", self, Vector3(4.55, 0.0, 6.3), 180.0)
-	var fan: Node3D = _spawn_glb("fan", self, Vector3(1.9, 0.9, 3.88), 12.0)
+	var fan: Node3D = _spawn_glb("fan", self, Vector3(1.32, 0.9, 4.52), 12.0)
 	fan_blades = fan.find_child("FanBlades", true, false) as Node3D
-	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.6, 7.17), 180.0)
+	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.58, 7.11), 180.0)
 	clock_minute_hand = clock.find_child("ClockMinuteHand", true, false) as Node3D
+	_build_operator_photo_frame()
 	_spawn_glb("bin", self, Vector3(4.35, 0.0, 5.15), 0.0)
 	_spawn_glb("pipe", self, Vector3(-4.96, -2.6, 0.0), 0.0)
+
+func _build_operator_photo_frame() -> void:
+	# Framed vintage operator photo on the wall directly behind the operator desk (z=7.20)
+	var frame_root := Node3D.new()
+	frame_root.position = Vector3(2.15, 1.72, 7.17)
+	frame_root.rotation_degrees.y = 180.0
+	add_child(frame_root)
+
+	var wood_mat := _make_mat(Color(0.18, 0.11, 0.07), 0.65)
+	var matte_mat := _make_mat(Color(0.76, 0.72, 0.63), 0.85)
+
+	# Outer wooden frame (4 bars) + backing
+	var fw := 0.56
+	var fh := 0.68
+	var bar := 0.045
+	_add_frame_box(frame_root, Vector3(0, 0, -0.01), Vector3(fw, fh, 0.02), wood_mat)
+	_add_frame_box(frame_root, Vector3(0, fh * 0.5 - bar * 0.5, 0.015), Vector3(fw, bar, 0.03), wood_mat)
+	_add_frame_box(frame_root, Vector3(0, -fh * 0.5 + bar * 0.5, 0.015), Vector3(fw, bar, 0.03), wood_mat)
+	_add_frame_box(frame_root, Vector3(-fw * 0.5 + bar * 0.5, 0, 0.015), Vector3(bar, fh, 0.03), wood_mat)
+	_add_frame_box(frame_root, Vector3(fw * 0.5 - bar * 0.5, 0, 0.015), Vector3(bar, fh, 0.03), wood_mat)
+
+	# Cream passe-partout matte
+	var matte_mesh := QuadMesh.new()
+	matte_mesh.size = Vector2(fw - bar * 2.0, fh - bar * 2.0)
+	var matte_inst := MeshInstance3D.new()
+	matte_inst.mesh = matte_mesh
+	matte_inst.position = Vector3(0, 0, 0.005)
+	matte_inst.material_override = matte_mat
+	frame_root.add_child(matte_inst)
+
+	# Procedural vintage sepia portrait photo
+	var pw := 96
+	var ph := 120
+	var img := Image.create(pw, ph, false, Image.FORMAT_RGBA8)
+	for y in range(ph):
+		for x in range(pw):
+			var nx := (float(x) / float(pw)) - 0.5
+			var ny := (float(y) / float(ph)) - 0.5
+			var vig := clampf(1.0 - (nx * nx + ny * ny) * 1.9, 0.18, 1.0)
+			var grain := randf_range(-0.04, 0.04)
+			# Sepia wall & dark suit silhouette
+			var r := 0.42 * vig + grain
+			var g := 0.34 * vig + grain * 0.8
+			var b := 0.24 * vig + grain * 0.6
+			# Head & shoulders silhouette
+			var head_d := Vector2((nx - 0.0) * 1.15, (ny + 0.12) * 0.95).length()
+			var body_d := Vector2(nx * 0.72, (ny - 0.32) * 0.55).length()
+			if head_d < 0.14:
+				r *= 0.48
+				g *= 0.44
+				b *= 0.40
+			elif body_d < 0.24 and ny > 0.02:
+				r *= 0.25
+				g *= 0.23
+				b *= 0.22
+			img.set_pixel(x, y, Color(clampf(r, 0.0, 1.0), clampf(g, 0.0, 1.0), clampf(b, 0.0, 1.0)))
+	var tex := ImageTexture.create_from_image(img)
+	var photo_mat := StandardMaterial3D.new()
+	photo_mat.albedo_texture = tex
+	photo_mat.roughness = 0.28
+
+	var photo_mesh := QuadMesh.new()
+	photo_mesh.size = Vector2(0.38, 0.48)
+	var photo_inst := MeshInstance3D.new()
+	photo_inst.mesh = photo_mesh
+	photo_inst.position = Vector3(0, 0.02, 0.01)
+	photo_inst.material_override = photo_mat
+	frame_root.add_child(photo_inst)
+
+func _add_frame_box(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)
 
 func _build_memory_fragments() -> void:
 	# One optional exploration clue per night, placed where the story hints at it.
@@ -719,6 +924,104 @@ func _collect_emissive_mats(node: Node, out: Array[StandardMaterial3D]) -> void:
 func _on_interacted(interaction_id: String) -> void:
 	emit_signal("object_interacted", interaction_id)
 
+func _fill_rect(img: Image, x0: int, y0: int, w: int, h: int, col: Color) -> void:
+	var iw := img.get_width()
+	var ih := img.get_height()
+	for y in range(maxi(0, y0), mini(ih, y0 + h)):
+		for x in range(maxi(0, x0), mini(iw, x0 + w)):
+			img.set_pixel(x, y, col)
+
+func _make_crt_screen_texture(style: int) -> ImageTexture:
+	var key := "crt_screen_%d" % style
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var w := 192
+	var h := 144
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var kind := style % 5
+	if kind == 0:
+		# Classic 2009 Windows XP + mIRC / Billing window
+		_fill_rect(img, 0, 0, w, h, Color("#1b4c7a"))
+		_fill_rect(img, 0, h - 14, w, 14, Color("#1c58b8"))
+		_fill_rect(img, 0, h - 14, 34, 14, Color("#3a8f34"))
+		_fill_rect(img, 14, 10, w - 28, h - 32, Color("#d4d0c8"))
+		_fill_rect(img, 14, 10, w - 28, 12, Color("#0a246a"))
+		_fill_rect(img, 18, 25, w - 70, h - 52, Color("#ffffff"))
+		_fill_rect(img, w - 48, 25, 30, h - 52, Color("#f2f2f2"))
+		for row in range(9):
+			var lw := 52 + ((row * 37) % 58)
+			var lc := Color("#1a2b4c") if row % 3 != 0 else Color("#8f1d1d")
+			_fill_rect(img, 22, 30 + row * 8, lw, 3, lc)
+	elif kind == 1:
+		# 2009 Warnet FPS Game (Point Blank / CS 1.6 vibe)
+		_fill_rect(img, 0, 0, w, 62, Color("#2a3538"))
+		_fill_rect(img, 0, 62, w, h - 62, Color("#3b352c"))
+		# Warehouse crate & corridor silhouette
+		_fill_rect(img, 24, 34, 48, 56, Color("#564632"))
+		_fill_rect(img, 124, 42, 42, 48, Color("#493d2e"))
+		_fill_rect(img, 86, 48, 20, 34, Color("#1d2326"))
+		# Gun barrel lower-right
+		_fill_rect(img, 118, 92, 62, 36, Color("#1b1d20"))
+		_fill_rect(img, 126, 86, 18, 12, Color("#2c3035"))
+		# Green crosshair + classic HUD
+		_fill_rect(img, w / 2 - 6, h / 2, 13, 1, Color("#38ff5a"))
+		_fill_rect(img, w / 2, h / 2 - 6, 1, 13, Color("#38ff5a"))
+		_fill_rect(img, 8, h - 18, 42, 10, Color("#121814"))
+		_fill_rect(img, 12, h - 15, 30, 4, Color("#e8a828"))
+		_fill_rect(img, w - 46, h - 18, 38, 10, Color("#121814"))
+		_fill_rect(img, w - 42, h - 15, 24, 4, Color("#f0c848"))
+		_fill_rect(img, w - 58, 8, 50, 5, Color("#d44234"))
+	elif kind == 2:
+		# 2009 Web Browser (Friendster / Kaskus / Forum)
+		_fill_rect(img, 0, 0, w, h, Color("#e8eaee"))
+		_fill_rect(img, 0, 0, w, 12, Color("#1f4e99"))
+		_fill_rect(img, 0, 12, w, 12, Color("#d4d0c8"))
+		_fill_rect(img, 10, 15, w - 34, 6, Color("#ffffff"))
+		_fill_rect(img, 12, 30, w - 24, 18, Color("#2a6bb3"))
+		_fill_rect(img, 12, 54, 42, 68, Color("#cfd8e6"))
+		_fill_rect(img, 60, 54, w - 72, 68, Color("#ffffff"))
+		for row in range(6):
+			_fill_rect(img, 66, 60 + row * 10, 62 + ((row * 29) % 44), 4, Color("#3a4454"))
+		_fill_rect(img, 0, h - 12, w, 12, Color("#1c58b8"))
+	elif kind == 3:
+		# 2009 MMORPG (Ragnarok / Seal style)
+		_fill_rect(img, 0, 0, w, h, Color("#4e6a3c"))
+		_fill_rect(img, 0, 0, w, 34, Color("#3b522e"))
+		_fill_rect(img, 76, 54, 40, 42, Color("#6b824f"))
+		# Top-left status window
+		_fill_rect(img, 6, 6, 64, 24, Color("#202632"))
+		_fill_rect(img, 10, 12, 52, 5, Color("#d84339"))
+		_fill_rect(img, 10, 20, 44, 5, Color("#3a7bd5"))
+		# Bottom skill hotbar & chat
+		_fill_rect(img, 24, h - 20, w - 48, 14, Color("#1f232c"))
+		for s in range(7):
+			_fill_rect(img, 30 + s * 19, h - 17, 14, 8, Color("#c89b3c") if s % 2 == 0 else Color("#4a8fd4"))
+	else:
+		# Windows XP Desktop + Winamp + Notepad
+		_fill_rect(img, 0, 0, w, 78, Color("#3e82d8"))
+		_fill_rect(img, 0, 78, w, h - 78, Color("#499439"))
+		for ic in range(4):
+			_fill_rect(img, 10, 12 + ic * 22, 12, 12, Color("#f2d16b"))
+		# Notepad window
+		_fill_rect(img, 38, 16, 86, 88, Color("#ffffff"))
+		_fill_rect(img, 38, 16, 86, 10, Color("#0a246a"))
+		for row in range(6):
+			_fill_rect(img, 44, 32 + row * 10, 46 + ((row * 19) % 28), 3, Color("#242830"))
+		# Winamp dark player
+		_fill_rect(img, 128, 28, 54, 42, Color("#1a1e26"))
+		_fill_rect(img, 132, 34, 46, 12, Color("#081408"))
+		_fill_rect(img, 136, 38, 26, 4, Color("#38e858"))
+		_fill_rect(img, 0, h - 14, w, 14, Color("#1c58b8"))
+		_fill_rect(img, 0, h - 14, 32, 14, Color("#3a8f34"))
+
+	# Subtle CRT scanlines
+	for y in range(0, h, 2):
+		for x in range(w):
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.14))
+	var tex := ImageTexture.create_from_image(img)
+	_mat_cache[key] = tex
+	return tex
+
 func refresh_visuals() -> void:
 	for i in range(ceiling_lights.size()):
 		var l := ceiling_lights[i]
@@ -727,27 +1030,44 @@ func refresh_visuals() -> void:
 		elif GameState.current_night >= 5:
 			l.light_energy = 0.22
 		else:
-			l.light_energy = 1.35
+			l.light_energy = 1.7
 
 	for pc_num in customer_nodes.keys():
 		var cust_node: Node3D = customer_nodes[pc_num]
 		var scr_mat: StandardMaterial3D = pc_screen_mats[pc_num]
 		var scr_light: OmniLight3D = pc_screen_lights[pc_num]
 		var c: Dictionary = GameState.get_customer_by_pc(pc_num)
-		if c.is_empty() or GameState.power_out:
-			cust_node.visible = false
+		var is_active := false
+		if not c.is_empty() and not GameState.power_out:
+			var prog: Dictionary = GameState.customer_progress.get(c["id"], {})
+			is_active = not prog.get("billed", false)
+
+		cust_node.visible = is_active
+		if is_active:
+			var tex := _make_crt_screen_texture(pc_num + GameState.current_night)
+			scr_mat.albedo_color = Color(0.55, 0.58, 0.60)
+			scr_mat.albedo_texture = tex
+			scr_mat.emission_texture = tex
+			scr_mat.emission_energy_multiplier = 0.85
+			scr_light.light_energy = 0.65
+		else:
+			scr_mat.albedo_color = Color(0.025, 0.032, 0.035)
+			scr_mat.albedo_texture = null
+			scr_mat.emission_texture = null
 			scr_mat.emission_energy_multiplier = 0.0
 			scr_light.light_energy = 0.0
+
+	if backroom_light:
+		if GameState.power_out:
+			backroom_light.light_energy = 0.03
+		elif GameState.current_night >= 5:
+			backroom_light.light_energy = 0.3
 		else:
-			var prog: Dictionary = GameState.customer_progress.get(c["id"], {})
-			var is_done: bool = prog.get("billed", false)
-			cust_node.visible = not is_done
-			scr_mat.emission_energy_multiplier = 0.0 if is_done else 1.5
-			scr_light.light_energy = 0.0 if is_done else 0.75
+			backroom_light.light_energy = 0.85
 
 	if GameState.current_night >= 5:
 		pc13_seal_group.visible = false
-		pc13_screen_mat.emission_energy_multiplier = 2.6
+		pc13_screen_mat.emission_energy_multiplier = 1.5
 		pc13_light.light_energy = 2.4
 	else:
 		pc13_seal_group.visible = true

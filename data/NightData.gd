@@ -173,7 +173,7 @@ static func get_night_config(night: int) -> Dictionary:
 					}
 				],
 				"mirc_messages": [
-					{"sender": "SYSTEM", "text": "[PERINGATAN] MCB Listrik utama terputus. Nyalakan kembali panel breaker di dinding belakang!"},
+					{"sender": "SYSTEM", "text": "[PERINGATAN] MCB Listrik utama terputus. Nyalakan kembali panel MCB di ruang belakang!"},
 					{"sender": "anon_2009", "text": "Listrik di kepalamu mulai melemah. Segel PC 13 hampir terbuka."}
 				],
 				"mirc_replies": [
