@@ -15,6 +15,7 @@ var can_move: bool = true
 var current_target: Interactable = null
 var flashlight_on: bool = true
 var _bob_time: float = 0.0
+var _step_primed: bool = true
 var _shake_time: float = 0.0
 var _shake_dur: float = 0.0
 var _shake_amp: float = 0.0
@@ -271,9 +272,16 @@ func _physics_process(delta: float) -> void:
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 	if horiz_speed > 0.3 and is_on_floor():
 		_bob_time += delta * bob_freq
-		camera.position.y = _base_cam_y + sin(_bob_time) * bob_amp
+		var bob_sin := sin(_bob_time)
+		camera.position.y = _base_cam_y + bob_sin * bob_amp
 		camera.position.x = cos(_bob_time * 0.5) * (bob_amp * 0.45)
+		if bob_sin < -0.82 and _step_primed:
+			_step_primed = false
+			AudioManager.play_footstep()
+		elif bob_sin > 0.0:
+			_step_primed = true
 	else:
+		_step_primed = true
 		camera.position.y = move_toward(camera.position.y, _base_cam_y, delta * 0.25)
 		camera.position.x = move_toward(camera.position.x, 0.0, delta * 0.25)
 

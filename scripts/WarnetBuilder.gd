@@ -764,9 +764,19 @@ func _build_ceiling_and_cctv() -> void:
 			l.shadow_enabled = true
 			_collect_emissive_mats(l_inst, flicker_tube_mats)
 
-	# Security cameras bolted flush on front & back walls, aimed down the aisle
-	_spawn_glb("cctv", self, Vector3(-4.1, 2.95, 7.19), 180.0)
-	_spawn_glb("cctv", self, Vector3(4.15, 2.95, -7.19), 0.0)
+	# Security cameras: spawn all 3 physical CCTVs matching OperatorOS.CCTV_CAMS and orient each lens to its exact look target
+	var mount_mat := _make_mat(Color(0.14, 0.15, 0.17), 0.55)
+	for i in range(OperatorOS.CCTV_CAMS.size()):
+		var cam_cfg: Dictionary = OperatorOS.CCTV_CAMS[i]
+		var cam_pos: Vector3 = cam_cfg["pos"]
+		var cam_look: Vector3 = cam_cfg["look"]
+		var cctv_node := _spawn_glb("cctv", self, cam_pos, 0.0)
+		if cctv_node:
+			cctv_node.look_at(cam_look, Vector3.UP, true)
+		if i == 2:
+			# Ceiling drop-mount pole for CAM 03 (above aisle near PC 13)
+			var pole_h := maxf(0.05, 3.4 - cam_pos.y)
+			_add_wall_box(Vector3(cam_pos.x, cam_pos.y + pole_h * 0.5, cam_pos.z), Vector3(0.05, pole_h, 0.05), mount_mat)
 
 func _build_set_dressing() -> void:
 	# 2009 warnet dressing: snack rack and water dispenser near the entrance,
@@ -775,10 +785,88 @@ func _build_set_dressing() -> void:
 	_spawn_glb("dispenser", self, Vector3(4.55, 0.0, 6.3), 180.0)
 	var fan: Node3D = _spawn_glb("fan", self, Vector3(1.32, 0.9, 4.52), 12.0)
 	fan_blades = fan.find_child("FanBlades", true, false) as Node3D
-	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.6, 7.17), 180.0)
+	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.58, 7.11), 180.0)
 	clock_minute_hand = clock.find_child("ClockMinuteHand", true, false) as Node3D
+	_build_operator_photo_frame()
 	_spawn_glb("bin", self, Vector3(4.35, 0.0, 5.15), 0.0)
 	_spawn_glb("pipe", self, Vector3(-4.96, -2.6, 0.0), 0.0)
+
+func _build_operator_photo_frame() -> void:
+	# Framed vintage operator photo on the wall directly behind the operator desk (z=7.20)
+	var frame_root := Node3D.new()
+	frame_root.position = Vector3(2.15, 1.72, 7.17)
+	frame_root.rotation_degrees.y = 180.0
+	add_child(frame_root)
+
+	var wood_mat := _make_mat(Color(0.18, 0.11, 0.07), 0.65)
+	var matte_mat := _make_mat(Color(0.76, 0.72, 0.63), 0.85)
+
+	# Outer wooden frame (4 bars) + backing
+	var fw := 0.56
+	var fh := 0.68
+	var bar := 0.045
+	_add_frame_box(frame_root, Vector3(0, 0, -0.01), Vector3(fw, fh, 0.02), wood_mat)
+	_add_frame_box(frame_root, Vector3(0, fh * 0.5 - bar * 0.5, 0.015), Vector3(fw, bar, 0.03), wood_mat)
+	_add_frame_box(frame_root, Vector3(0, -fh * 0.5 + bar * 0.5, 0.015), Vector3(fw, bar, 0.03), wood_mat)
+	_add_frame_box(frame_root, Vector3(-fw * 0.5 + bar * 0.5, 0, 0.015), Vector3(bar, fh, 0.03), wood_mat)
+	_add_frame_box(frame_root, Vector3(fw * 0.5 - bar * 0.5, 0, 0.015), Vector3(bar, fh, 0.03), wood_mat)
+
+	# Cream passe-partout matte
+	var matte_mesh := QuadMesh.new()
+	matte_mesh.size = Vector2(fw - bar * 2.0, fh - bar * 2.0)
+	var matte_inst := MeshInstance3D.new()
+	matte_inst.mesh = matte_mesh
+	matte_inst.position = Vector3(0, 0, 0.005)
+	matte_inst.material_override = matte_mat
+	frame_root.add_child(matte_inst)
+
+	# Procedural vintage sepia portrait photo
+	var pw := 96
+	var ph := 120
+	var img := Image.create(pw, ph, false, Image.FORMAT_RGBA8)
+	for y in range(ph):
+		for x in range(pw):
+			var nx := (float(x) / float(pw)) - 0.5
+			var ny := (float(y) / float(ph)) - 0.5
+			var vig := clampf(1.0 - (nx * nx + ny * ny) * 1.9, 0.18, 1.0)
+			var grain := randf_range(-0.04, 0.04)
+			# Sepia wall & dark suit silhouette
+			var r := 0.42 * vig + grain
+			var g := 0.34 * vig + grain * 0.8
+			var b := 0.24 * vig + grain * 0.6
+			# Head & shoulders silhouette
+			var head_d := Vector2((nx - 0.0) * 1.15, (ny + 0.12) * 0.95).length()
+			var body_d := Vector2(nx * 0.72, (ny - 0.32) * 0.55).length()
+			if head_d < 0.14:
+				r *= 0.48
+				g *= 0.44
+				b *= 0.40
+			elif body_d < 0.24 and ny > 0.02:
+				r *= 0.25
+				g *= 0.23
+				b *= 0.22
+			img.set_pixel(x, y, Color(clampf(r, 0.0, 1.0), clampf(g, 0.0, 1.0), clampf(b, 0.0, 1.0)))
+	var tex := ImageTexture.create_from_image(img)
+	var photo_mat := StandardMaterial3D.new()
+	photo_mat.albedo_texture = tex
+	photo_mat.roughness = 0.28
+
+	var photo_mesh := QuadMesh.new()
+	photo_mesh.size = Vector2(0.38, 0.48)
+	var photo_inst := MeshInstance3D.new()
+	photo_inst.mesh = photo_mesh
+	photo_inst.position = Vector3(0, 0.02, 0.01)
+	photo_inst.material_override = photo_mat
+	frame_root.add_child(photo_inst)
+
+func _add_frame_box(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)
 
 func _build_memory_fragments() -> void:
 	# One optional exploration clue per night, placed where the story hints at it.

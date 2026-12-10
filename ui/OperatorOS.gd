@@ -45,9 +45,9 @@ var _clock_elapsed: float = 0.0
 var _clock_shown: int = -1
 
 const CCTV_CAMS := [
-	{"pos": Vector3(-4.6, 2.85, 6.6), "look": Vector3(1.8, 0.9, 3.8)},
-	{"pos": Vector3(4.6, 2.85, -6.5), "look": Vector3(-0.5, 1.0, 1.5)},
-	{"pos": Vector3(1.0, 2.55, -5.05), "look": Vector3(3.4, 1.0, -5.7)},
+	{"pos": Vector3(-4.65, 2.85, 6.85), "look": Vector3(1.8, 0.9, 4.1)},
+	{"pos": Vector3(4.65, 2.85, -6.85), "look": Vector3(-0.5, 1.0, 1.5)},
+	{"pos": Vector3(1.0, 3.16, -4.85), "look": Vector3(3.6, 0.95, -5.7)},
 ]
 
 func _ready() -> void:
@@ -216,8 +216,11 @@ func _apply_cctv_camera(idx: int) -> void:
 	if _cctv_cam == null:
 		return
 	var cam: Dictionary = CCTV_CAMS[clampi(idx, 0, CCTV_CAMS.size() - 1)]
-	_cctv_cam.global_position = cam["pos"]
-	_cctv_cam.look_at(cam["look"], Vector3.UP)
+	var pos: Vector3 = cam["pos"]
+	var look: Vector3 = cam["look"]
+	var dir: Vector3 = (look - pos).normalized()
+	_cctv_cam.global_position = pos + dir * 0.28
+	_cctv_cam.look_at(look, Vector3.UP)
 
 func _set_feed_active(on: bool) -> void:
 	if _cctv_view == null:
