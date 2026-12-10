@@ -35,7 +35,7 @@ const SCENE_PATHS := {
 	"cctv": "res://models/cctv_cam.glb",
 	"snack": "res://models/snack_rack.glb",
 	"dispenser": "res://models/water_dispenser.glb",
-	"fan": "res://models/desk_fan.glb",
+	"ac": "res://models/ac_unit.glb",
 	"clock": "res://models/wall_clock.glb",
 	"bin": "res://models/trash_bin.glb",
 	"pipe": "res://models/wall_pipe.glb",
@@ -700,6 +700,7 @@ func _build_back_room() -> void:
 	add_child(backroom_light)
 
 	_add_sign_plate(self, Vector3(0, 3.08, -7.19), 0.0, Vector2(0.8, 0.22), Color(0.08, 0.1, 0.12), "GUDANG / SERVER", Color(0.75, 0.85, 0.95), 20)
+	_spawn_glb("ac", self, Vector3(-0.9, 2.75, -11.94), 0.0)
 	_spawn_glb("bin", self, Vector3(2.45, 0.0, -7.85), 0.0)
 	_spawn_glb("pipe", self, Vector3(2.99, -3.4, 0.0), 180.0)
 
@@ -779,12 +780,15 @@ func _build_ceiling_and_cctv() -> void:
 			_add_wall_box(Vector3(cam_pos.x, cam_pos.y + pole_h * 0.5, cam_pos.z), Vector3(0.05, pole_h, 0.05), mount_mat)
 
 func _build_set_dressing() -> void:
-	# 2009 warnet dressing: snack rack and water dispenser near the entrance,
-	# a desk fan on the counter and a wall clock frozen at 23:45.
+	# 2009 warnet dressing: snack rack, water dispenser, wall clock frozen at 23:45,
+	# and 4 wall-mounted split AC units along the left and right walls.
 	_spawn_glb("snack", self, Vector3(-4.55, 0.0, 6.2), -90.0)
 	_spawn_glb("dispenser", self, Vector3(4.55, 0.0, 6.3), 180.0)
-	var fan: Node3D = _spawn_glb("fan", self, Vector3(1.32, 0.9, 4.52), 12.0)
-	fan_blades = fan.find_child("FanBlades", true, false) as Node3D
+	# 4 wall-mounted AC units in the main warnet hall (2 left wall, 2 right wall)
+	_spawn_glb("ac", self, Vector3(-4.99, 2.75, 2.1), 90.0)
+	_spawn_glb("ac", self, Vector3(-4.99, 2.75, -2.5), 90.0)
+	_spawn_glb("ac", self, Vector3(4.99, 2.75, 1.4), -90.0)
+	_spawn_glb("ac", self, Vector3(4.99, 2.75, -2.6), -90.0)
 	var clock: Node3D = _spawn_glb("clock", self, Vector3(1.6, 2.58, 7.11), 180.0)
 	clock_minute_hand = clock.find_child("ClockMinuteHand", true, false) as Node3D
 	_build_operator_photo_frame()
