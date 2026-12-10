@@ -20,6 +20,7 @@ var _shake_dur: float = 0.0
 var _shake_amp: float = 0.0
 var _arms: Node3D
 var _avatar: Node3D
+var _flashlight_lens_mat: StandardMaterial3D
 var _skin_mat: StandardMaterial3D
 var _cloth_mat: StandardMaterial3D
 var _pants_mat: StandardMaterial3D
@@ -37,6 +38,8 @@ func _ready() -> void:
 	if flashlight:
 		flashlight.visible = flashlight_on
 	camera.cull_mask = 9
+	if flashlight:
+		flashlight.light_cull_mask = 0xFFFFF & ~8  # hands stay lit by the room only
 	_build_avatar()
 	_build_first_person_arms()
 	mouse_sensitivity = SettingsManager.mouse_sensitivity
@@ -48,10 +51,10 @@ func _make_mats() -> void:
 	if _skin_mat != null:
 		return
 	_skin_mat = StandardMaterial3D.new()
-	_skin_mat.albedo_color = Color("#b89680")
+	_skin_mat.albedo_color = Color("#6c5e52")
 	_skin_mat.roughness = 0.75
 	_cloth_mat = StandardMaterial3D.new()
-	_cloth_mat.albedo_color = Color("#2d3b4e")
+	_cloth_mat.albedo_color = Color("#15181a")
 	_cloth_mat.roughness = 0.9
 	_pants_mat = StandardMaterial3D.new()
 	_pants_mat.albedo_color = Color("#1a1f29")
@@ -113,21 +116,70 @@ func _build_first_person_arms() -> void:
 	_arms.name = "FirstPersonArms"
 	camera.add_child(_arms)
 
-	var sleeve := CapsuleMesh.new()
-	sleeve.radius = 0.045
-	sleeve.height = 0.34
-	var hand := SphereMesh.new()
-	hand.radius = 0.055
-	hand.height = 0.11
+	# Right hand holding a vintage metal flashlight, tucked cleanly at lower-right
+	var arm_root := Node3D.new()
+	arm_root.position = Vector3(0.24, -0.23, -0.26)
+	arm_root.rotation_degrees = Vector3(4.0, -7.0, 5.0)
+	_arms.add_child(arm_root)
 
-	for side in [-1.0, 1.0]:
-		var arm_root := Node3D.new()
-		arm_root.position = Vector3(side * 0.17, -0.18, -0.25)
-		arm_root.rotation_degrees = Vector3(-8.0, side * -6.0, side * 5.0)
-		_arms.add_child(arm_root)
-		var fore := _add_part(arm_root, sleeve, _cloth_mat, Vector3(0, 0, -0.12), 8, false)
-		fore.rotation_degrees.x = 90.0
-		_add_part(arm_root, hand, _skin_mat, Vector3(0, -0.01, -0.30), 8, false)
+	var sleeve := CapsuleMesh.new()
+	sleeve.radius = 0.036
+	sleeve.height = 0.34
+	var fore := _add_part(arm_root, sleeve, _cloth_mat, Vector3(0.02, -0.04, 0.02), 8, false)
+	fore.rotation_degrees = Vector3(84.0, -10.0, 0.0)
+
+	var cuff := CylinderMesh.new()
+	cuff.top_radius = 0.039
+	cuff.bottom_radius = 0.039
+	cuff.height = 0.028
+	var c := _add_part(arm_root, cuff, _cloth_mat, Vector3(0.0, -0.02, -0.11), 8, false)
+	c.rotation_degrees.x = 84.0
+
+	# Curled hand gripping the flashlight barrel
+	var palm := BoxMesh.new()
+	palm.size = Vector3(0.056, 0.048, 0.072)
+	_add_part(arm_root, palm, _skin_mat, Vector3(-0.004, -0.008, -0.165), 8, false)
+	var thumb := CapsuleMesh.new()
+	thumb.radius = 0.009
+	thumb.height = 0.048
+	var th := _add_part(arm_root, thumb, _skin_mat, Vector3(-0.028, 0.015, -0.175), 8, false)
+	th.rotation_degrees = Vector3(72.0, 12.0, 20.0)
+
+	# 3D metal flashlight prop
+	var metal_mat := StandardMaterial3D.new()
+	metal_mat.albedo_color = Color("#1e2022")
+	metal_mat.metallic = 0.45
+	metal_mat.roughness = 0.48
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = Color("#3a342c")
+	trim_mat.metallic = 0.55
+	trim_mat.roughness = 0.40
+	_flashlight_lens_mat = StandardMaterial3D.new()
+	_flashlight_lens_mat.albedo_color = Color("#fff2cc")
+	_flashlight_lens_mat.emission_enabled = true
+	_flashlight_lens_mat.emission = Color(1.0, 0.88, 0.62)
+	_flashlight_lens_mat.emission_energy_multiplier = 1.4 if flashlight_on else 0.0
+
+	var barrel := CylinderMesh.new()
+	barrel.top_radius = 0.018
+	barrel.bottom_radius = 0.019
+	barrel.height = 0.19
+	var b_mi := _add_part(arm_root, barrel, metal_mat, Vector3(-0.005, 0.006, -0.185), 8, false)
+	b_mi.rotation_degrees.x = 90.0
+
+	var head_cone := CylinderMesh.new()
+	head_cone.top_radius = 0.030
+	head_cone.bottom_radius = 0.019
+	head_cone.height = 0.046
+	var h_mi := _add_part(arm_root, head_cone, trim_mat, Vector3(-0.005, 0.006, -0.295), 8, false)
+	h_mi.rotation_degrees.x = 90.0
+
+	var lens := CylinderMesh.new()
+	lens.top_radius = 0.026
+	lens.bottom_radius = 0.026
+	lens.height = 0.008
+	var l_mi := _add_part(arm_root, lens, _flashlight_lens_mat, Vector3(-0.005, 0.006, -0.319), 8, false)
+	l_mi.rotation_degrees.x = 90.0
 
 func shake(amount: float = 0.05, duration: float = 0.35) -> void:
 	_shake_amp = amount
@@ -165,6 +217,8 @@ func _input(event: InputEvent) -> void:
 		flashlight_on = not flashlight_on
 		if flashlight:
 			flashlight.visible = flashlight_on
+		if _flashlight_lens_mat:
+			_flashlight_lens_mat.emission_energy_multiplier = 1.4 if flashlight_on else 0.0
 		AudioManager.play_sfx("click", -4.0)
 		emit_signal("flashlight_changed", flashlight_on)
 

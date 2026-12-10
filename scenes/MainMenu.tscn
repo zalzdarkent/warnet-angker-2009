@@ -16,7 +16,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.024, 0.035, 0.063, 1)
+color = Color(0.028, 0.025, 0.022, 1)
 
 [node name="Grid" type="TextureRect" parent="."]
 layout_mode = 1
@@ -43,7 +43,7 @@ offset_top = -1.0
 offset_right = 640.0
 grow_horizontal = 2
 grow_vertical = 0
-color = Color(0.14, 0.2, 0.29, 1)
+color = Color(0.22, 0.19, 0.15, 1)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -70,19 +70,19 @@ theme_override_constants/separation = 12
 
 [node name="Tag" type="Label" parent="Margin/Row/Hero/TagRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.13, 0.83, 0.93, 1)
+theme_override_colors/font_color = Color(0.72, 0.17, 0.14, 1)
 theme_override_font_sizes/font_size = 13
 text = "ARSIP 2009 · STYLIZED 3D HORROR POV"
 
 [node name="TagDivider" type="Label" parent="Margin/Row/Hero/TagRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.38, 0.44, 0.54, 1)
+theme_override_colors/font_color = Color(0.42, 0.37, 0.30, 1)
 theme_override_font_sizes/font_size = 13
 text = "/"
 
 [node name="Tag2" type="Label" parent="Margin/Row/Hero/TagRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.38, 0.44, 0.54, 1)
+theme_override_colors/font_color = Color(0.42, 0.37, 0.30, 1)
 theme_override_font_sizes/font_size = 13
 text = "5 MALAM MISTERI"
 
@@ -90,23 +90,23 @@ text = "5 MALAM MISTERI"
 custom_minimum_size = Vector2(64, 3)
 layout_mode = 2
 size_flags_horizontal = 0
-color = Color(0.13, 0.83, 0.93, 1)
+color = Color(0.72, 0.17, 0.14, 1)
 
 [node name="Title" type="Label" parent="Margin/Row/Hero"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.95, 0.99, 1)
+theme_override_colors/font_color = Color(0.85, 0.81, 0.72, 1)
 theme_override_font_sizes/font_size = 52
 text = "WARNET ANGKER"
 
 [node name="Title2" type="Label" parent="Margin/Row/Hero"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.13, 0.83, 0.93, 1)
+theme_override_colors/font_color = Color(0.72, 0.17, 0.14, 1)
 theme_override_font_sizes/font_size = 30
 text = "2009: SHIFT MALAM"
 
 [node name="Subtitle" type="Label" parent="Margin/Row/Hero"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.67, 0.76, 1)
+theme_override_colors/font_color = Color(0.62, 0.57, 0.47, 1)
 theme_override_font_sizes/font_size = 16
 text = "Jaya Net — 14 Oktober 2009. Hujan tidak berhenti, dan PC Nomor 13\nsudah menunggu sejak lama."
 autowrap_mode = 2
@@ -117,13 +117,13 @@ size_flags_vertical = 3
 
 [node name="Meta" type="Label" parent="Margin/Row/Hero"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.38, 0.44, 0.54, 1)
+theme_override_colors/font_color = Color(0.42, 0.37, 0.30, 1)
 theme_override_font_sizes/font_size = 12
 text = "SEKTOR: JAYA NET, JL. MELATI  ·  5 MALAM  ·  2 ENDING  ·  1 RAHASIA"
 
 [node name="Controls" type="Label" parent="Margin/Row/Hero"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.32, 0.37, 0.46, 1)
+theme_override_colors/font_color = Color(0.36, 0.32, 0.26, 1)
 theme_override_font_sizes/font_size = 12
 text = "[WASD] Jalan  ·  [Mouse/Panah] Lihat  ·  [F] Senter  ·  [E] Interaksi  ·  [ESC] Jeda"
 
@@ -137,14 +137,14 @@ theme_override_constants/separation = 12
 
 [node name="MenuTag" type="Label" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.67, 0.76, 1)
+theme_override_colors/font_color = Color(0.62, 0.57, 0.47, 1)
 theme_override_font_sizes/font_size = 12
 text = "OPERATOR TERMINAL · PILIH AKSI"
 horizontal_alignment = 1
 
 [node name="MenuTitle" type="Label" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.95, 0.99, 1)
+theme_override_colors/font_color = Color(0.85, 0.81, 0.72, 1)
 theme_override_font_sizes/font_size = 22
 text = "MULAI SHIFT"
 horizontal_alignment = 1
@@ -152,7 +152,7 @@ horizontal_alignment = 1
 [node name="Divider" type="ColorRect" parent="Margin/Row/MenuCard/CenterBox"]
 custom_minimum_size = Vector2(0, 1)
 layout_mode = 2
-color = Color(0.14, 0.2, 0.29, 1)
+color = Color(0.22, 0.19, 0.15, 1)
 
 [node name="BtnContinue" type="Button" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
@@ -181,7 +181,7 @@ text = "Keluar"
 
 [node name="Footer" type="Label" parent="Margin/Row/MenuCard/CenterBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.32, 0.37, 0.46, 1)
+theme_override_colors/font_color = Color(0.36, 0.32, 0.26, 1)
 theme_override_font_sizes/font_size = 11
 text = "Auto-save aktif · v1.0"
 horizontal_alignment = 1

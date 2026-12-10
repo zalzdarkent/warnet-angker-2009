@@ -2,28 +2,28 @@ class_name UITheme
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# Design tokens - "modern retro" warnet OS: deep blue-black, cyan signal,
-# amber warnings, soft hairline borders and generous spacing.
+# Design tokens - indie horror: soot black, bone text, dried-blood accent,
+# sodium-lamp amber, hard edges, no friendly rounded SaaS corners.
 # ---------------------------------------------------------------------------
 
-const BG := Color("#060910")
-const BG_2 := Color("#0A0F19")
-const SURFACE := Color("#0E1522")
-const SURFACE_2 := Color("#131C2C")
-const SURFACE_3 := Color("#1A2537")
-const BORDER := Color("#243349")
-const BORDER_SOFT := Color("#182335")
+const BG := Color("#060504")
+const BG_2 := Color("#0B0908")
+const SURFACE := Color("#12100D")
+const SURFACE_2 := Color("#1A1713")
+const SURFACE_3 := Color("#25211A")
+const BORDER := Color("#4A4033")
+const BORDER_SOFT := Color("#2B251D")
 
-const TEXT := Color("#EAF1FA")
-const TEXT_MUTED := Color("#9AA9BF")
-const TEXT_DIM := Color("#62718A")
+const TEXT := Color("#DCD3BF")
+const TEXT_MUTED := Color("#A19680")
+const TEXT_DIM := Color("#6A6050")
 
-const ACCENT := Color("#22D3EE")
-const ACCENT_DEEP := Color("#0E7490")
-const AMBER := Color("#F5B547")
-const DANGER := Color("#F45B69")
-const SUCCESS := Color("#3DDC97")
-const VIOLET := Color("#A78BFA")
+const ACCENT := Color("#B3322B")        # dried blood
+const ACCENT_DEEP := Color("#5A1613")
+const AMBER := Color("#C9923A")         # sodium lamp
+const DANGER := Color("#C0392B")
+const SUCCESS := Color("#7E9A5C")       # mould green
+const VIOLET := Color("#8F7596")
 
 # Type scale
 const FS_XS := 11
@@ -35,10 +35,10 @@ const FS_XXL := 32
 const FS_HERO := 46
 
 # Radius / spacing
-const R_SM := 6
-const R_MD := 10
-const R_LG := 14
-const R_XL := 20
+const R_SM := 1
+const R_MD := 2
+const R_LG := 3
+const R_XL := 4
 const SP_1 := 4
 const SP_2 := 8
 const SP_3 := 12
@@ -50,11 +50,22 @@ enum ButtonVariant { PRIMARY, SECONDARY, GHOST, DANGER, SUCCESS, WARNING }
 
 static var _mono_font: SystemFont
 
+static var _display_font: SystemFont
+
+static func display_font() -> SystemFont:
+	if _display_font == null:
+		_display_font = SystemFont.new()
+		_display_font.font_names = PackedStringArray([
+			"Special Elite", "IM Fell English", "Linux Libertine O", "Liberation Serif", "DejaVu Serif", "serif"
+		])
+		_display_font.font_weight = 700
+	return _display_font
+
 static func mono_font() -> SystemFont:
 	if _mono_font == null:
 		_mono_font = SystemFont.new()
 		_mono_font.font_names = PackedStringArray([
-			"JetBrains Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "monospace"
+			"Courier Prime", "Nimbus Mono PS", "Liberation Mono", "DejaVu Sans Mono", "monospace"
 		])
 	return _mono_font
 
@@ -118,6 +129,7 @@ static func label_style(lbl: Label, size: int = FS_MD, color: Color = TEXT, bold
 static func heading(text: String, size: int = FS_XL, color: Color = TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
+	l.add_theme_font_override("font", display_font())
 	label_style(l, size, color, true)
 	return l
 
@@ -152,11 +164,11 @@ static func style_button(btn: Button, bg: Color, hover: Color, pressed: Color, t
 	btn.add_theme_stylebox_override("hover", panel_box(hover, hover.lightened(0.22), radius, pad_h, pad_v, 1))
 	btn.add_theme_stylebox_override("pressed", panel_box(pressed, pressed.lightened(0.08), radius, pad_h, pad_v, 1))
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	btn.add_theme_stylebox_override("disabled", panel_box(Color("#151C28"), Color("#1E2938"), radius, pad_h, pad_v, 1))
+	btn.add_theme_stylebox_override("disabled", panel_box(Color("#14110E"), Color("#241E17"), radius, pad_h, pad_v, 1))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", text_col)
 	btn.add_theme_color_override("font_pressed_color", text_col)
-	btn.add_theme_color_override("font_disabled_color", Color("#4A566B"))
+	btn.add_theme_color_override("font_disabled_color", Color("#5A5040"))
 	btn.add_theme_font_size_override("font_size", FS_MD)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	attach_hover(btn)
@@ -164,17 +176,17 @@ static func style_button(btn: Button, bg: Color, hover: Color, pressed: Color, t
 static func button_variant(btn: Button, variant: int = ButtonVariant.SECONDARY) -> void:
 	match variant:
 		ButtonVariant.PRIMARY:
-			style_button(btn, ACCENT_DEEP, Color("#0891B2"), Color("#155E75"), Color("#ECFEFF"))
+			style_button(btn, Color("#4A1210"), Color("#751B17"), Color("#2C0A09"), Color("#F0DCCB"))
 		ButtonVariant.SECONDARY:
-			style_button(btn, SURFACE_2, SURFACE_3, Color("#0B1220"), TEXT)
+			style_button(btn, SURFACE_2, SURFACE_3, Color("#0B0A08"), TEXT)
 		ButtonVariant.GHOST:
-			style_button(btn, Color(SURFACE_2, 0.35), Color(SURFACE_3, 0.8), Color(0, 0, 0, 0.2), TEXT_MUTED)
+			style_button(btn, Color(SURFACE_2, 0.35), Color(SURFACE_3, 0.8), Color(0, 0, 0, 0.3), TEXT_MUTED)
 		ButtonVariant.DANGER:
-			style_button(btn, Color("#3A1218"), Color("#5A1A24"), Color("#250A0E"), Color("#FFD7DC"))
+			style_button(btn, Color("#3A0F0E"), Color("#5C1613"), Color("#200807"), Color("#F2D2C8"))
 		ButtonVariant.SUCCESS:
-			style_button(btn, Color("#0F3A2A"), Color("#14523A"), Color("#09251A"), Color("#D9FFEF"))
+			style_button(btn, Color("#232D19"), Color("#34431F"), Color("#141A0E"), Color("#DCE8C4"))
 		ButtonVariant.WARNING:
-			style_button(btn, Color("#3A2A0E"), Color("#553D12"), Color("#241A06"), Color("#FFE9B8"))
+			style_button(btn, Color("#3A2A10"), Color("#553D14"), Color("#241A08"), Color("#F0D9A8"))
 
 static func chip(text: String, accent: Color = ACCENT) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -236,7 +248,7 @@ static func grid_rect(line_color: Color = Color(BORDER, 0.35), cell: int = 48) -
 
 static func glow_texture(color: Color = ACCENT, size: int = 256) -> GradientTexture2D:
 	var g := Gradient.new()
-	g.set_color(0, Color(color, 0.35))
+	g.set_color(0, Color(color, 0.42))
 	g.set_color(1, Color(color, 0.0))
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
@@ -309,3 +321,80 @@ static func pulse_loop(c: CanvasItem, min_a: float = 0.45, max_a: float = 1.0, d
 	t.tween_property(c, "modulate:a", min_a, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(c, "modulate:a", max_a, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return t
+
+
+# ---------------------------------------------------------------------------
+# Horror backdrop: soot noise, blood glow, vignette, post shader, lamp flicker
+# ---------------------------------------------------------------------------
+
+static func soot_texture(size: int = 256, seed_val: int = 7) -> ImageTexture:
+	var n := FastNoiseLite.new()
+	n.seed = seed_val
+	n.frequency = 0.018
+	n.fractal_octaves = 4
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in range(size):
+		for x in range(size):
+			var v := n.get_noise_2d(x, y) * 0.5 + 0.5
+			var g := randf() * 0.35
+			var a := clampf(0.05 + v * 0.22 + g * 0.2, 0.0, 1.0)
+			img.set_pixel(x, y, Color(0.35, 0.3, 0.22, a * 0.55))
+	return ImageTexture.create_from_image(img)
+
+static func vignette_texture(size: int = 512) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_offset(0, 0.55)
+	g.set_color(0, Color(0, 0, 0, 0.0))
+	g.set_color(1, Color(0, 0, 0, 0.42))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = size
+	gt.height = size
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	return gt
+
+static func horror_backdrop(root: Control, grid: TextureRect, glow: TextureRect, glow_color: Color = ACCENT_DEEP) -> void:
+	grid.texture = soot_texture()
+	grid.stretch_mode = TextureRect.STRETCH_TILE
+	glow.texture = glow_texture(glow_color, 640)
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.pivot_offset = Vector2(640, 360)
+	# Slow breathing of the dim lamp.
+	var tw := glow.create_tween().set_loops()
+	tw.tween_property(glow, "modulate:a", 0.65, 2.4).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(glow, "modulate:a", 1.0, 1.8).set_trans(Tween.TRANS_SINE)
+	var vig := TextureRect.new()
+	vig.texture = vignette_texture()
+	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(vig)
+	root.move_child(vig, glow.get_index() + 1)
+	var post := ColorRect.new()
+	post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/HorrorPost.gdshader")
+	mat.set_shader_parameter("vignette_strength", 0.15)
+	mat.set_shader_parameter("grain_strength", 0.035)
+	mat.set_shader_parameter("grade", 0.25)
+	mat.set_shader_parameter("aberration", 0.0004)
+	post.material = mat
+	root.add_child(post)
+	# Rare lamp stutter over the whole screen.
+	var flick := ColorRect.new()
+	flick.color = Color(0, 0, 0, 0)
+	flick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flick.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(flick)
+	var ft := flick.create_tween().set_loops()
+	ft.tween_interval(3.5)
+	ft.tween_property(flick, "color:a", 0.22, 0.04)
+	ft.tween_property(flick, "color:a", 0.0, 0.06)
+	ft.tween_property(flick, "color:a", 0.14, 0.03)
+	ft.tween_property(flick, "color:a", 0.0, 0.09)
+	ft.tween_interval(5.0)

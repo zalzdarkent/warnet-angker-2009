@@ -20,7 +20,7 @@ const SLIDES := [
 		"tag": "ARSIP 2009  •  STYLIZED 3D HORROR POV",
 		"title": "WARNET ANGKER 2009: SHIFT MALAM",
 		"body": "Sebuah kisah misteri psikologis interaktif.\nGunakan headphone untuk pengalaman audio terbaik.",
-		"accent": Color("#22D3EE"),
+		"accent": Color("#B3322B"),
 		"duration": 4.0,
 		"btn": "Lanjut  →",
 	},
@@ -28,7 +28,7 @@ const SLIDES := [
 		"tag": "PERINGATAN KONTEN & FOTOSENSITIVITAS",
 		"title": "PERHATIAN SEBELUM BERMAIN",
 		"body": "Game ini mengandung efek lampu neon berkedip (flicker), efek layar CRT retro,\nsuara kejut mendadak, serta tema kecelakaan lalu lintas dan trauma psikologis.\n\nProgres permainan Anda akan disimpan secara otomatis setiap malam.",
-		"accent": Color("#F5B547"),
+		"accent": Color("#C9923A"),
 		"duration": 7.0,
 		"btn": "Saya Mengerti  →",
 	},
@@ -36,7 +36,7 @@ const SLIDES := [
 		"tag": "PROLOG  •  14 OKTOBER 2009, 23:00 WIB",
 		"title": "MALAM YANG HILANG DI JL. MELATI",
 		"body": "Hujan deras mengguyur jalanan sepi di luar jendela.\nKamu tersadar di balik meja kasir Warnet Jaya Net dengan kepala berdenyut,\ntanpa ingat jelas sejak kapan kamu mulai bekerja shift malam di sini.\n\nDi pojok ruangan, PC Nomor 13 disegel lakban kuning dengan pesan:\n\"RUSAK - JANGAN PERNAH DINYALAKAN.\"",
-		"accent": Color("#F45B69"),
+		"accent": Color("#C0392B"),
 		"duration": 9.0,
 		"btn": "Masuk ke Menu Utama  →",
 	},
@@ -44,8 +44,9 @@ const SLIDES := [
 
 func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	$Grid.texture = UITheme.grid_texture(Color(UITheme.BORDER, 0.30), 48)
-	$Glow.texture = UITheme.glow_texture(UITheme.ACCENT_DEEP, 640)
+	UITheme.horror_backdrop(self, $Grid, $Glow)
+	title_lbl.add_theme_font_override("font", UITheme.display_font())
+	body_lbl.add_theme_font_override("font", UITheme.display_font())
 
 	card.add_theme_stylebox_override("panel", UITheme.panel_box(
 		Color(UITheme.SURFACE, 0.94), UITheme.BORDER, UITheme.R_LG, 34, 28))

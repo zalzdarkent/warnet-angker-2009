@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 	_flicker_timer -= delta
 	if _flicker_timer <= 0.0:
 		var is_dim := _rng.randf() < 0.22
-		var target_energy := 0.25 if is_dim else (0.35 if GameState.current_night >= 5 else 1.35)
+		var target_energy := 0.25 if is_dim else (0.35 if GameState.current_night >= 5 else 1.7)
 		flicker_light.light_energy = target_energy
 		for m in flicker_tube_mats:
 			m.emission_energy_multiplier = 0.4 if is_dim else 2.2
@@ -331,6 +331,9 @@ func _part_kind(n: String) -> String:
 	return ""
 
 func _apply_detail(root: Node, key: String) -> void:
+	# Materials/textures now ship inside the glTF (models_src/horror_polish.py);
+	# no runtime override needed any more.
+	return
 	if key == "npc":
 		return
 	for child in root.get_children():
@@ -475,10 +478,15 @@ func _build_operator_counter() -> void:
 	op_scr.position = Vector3(-0.1, 1.178, 0.008)
 	op_scr.rotation_degrees.y = 180.0
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.12, 0.52, 0.92)
+	var op_tex := _make_crt_screen_texture(0)
+	smat.albedo_color = Color(0.45, 0.48, 0.52)
+	smat.albedo_texture = op_tex
+	smat.roughness = 0.22
 	smat.emission_enabled = true
-	smat.emission = Color(0.15, 0.62, 1.0)
-	smat.emission_energy_multiplier = 1.6
+	smat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	smat.emission = Color(0.92, 0.97, 1.0)
+	smat.emission_texture = op_tex
+	smat.emission_energy_multiplier = 0.85
 	op_scr.material_override = smat
 	root.add_child(op_scr)
 
@@ -486,7 +494,7 @@ func _build_operator_counter() -> void:
 	var desk_light := OmniLight3D.new()
 	desk_light.position = Vector3(-0.68, 1.25, 0.05)
 	desk_light.light_color = Color(1.0, 0.76, 0.45)
-	desk_light.light_energy = 1.35
+	desk_light.light_energy = 0.7
 	desk_light.omni_range = 3.8
 	root.add_child(desk_light)
 
@@ -532,17 +540,19 @@ func _create_booth(pc_num: int, pos: Vector3, rot_y_deg: float) -> void:
 		"[E] Periksa PC %02d / Bicara dengan Pelanggan" % pc_num
 	)
 
-	# Glowing CRT screen quad flush inside booth monitor bezel
+	# Glowing CRT screen quad flush in front of booth monitor glass (facing -Z toward seated customer)
 	var scr := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.32, 0.24)
+	q.size = Vector2(0.328, 0.246)
 	scr.mesh = q
-	scr.position = Vector3(0.02, 1.02, 0.028)
+	scr.position = Vector3(0.02, 1.015, -0.032)
 	scr.rotation_degrees.y = 180.0
 	var scr_mat := StandardMaterial3D.new()
-	scr_mat.albedo_color = Color(0.08, 0.16, 0.22)
+	scr_mat.albedo_color = Color(0.025, 0.032, 0.035)
+	scr_mat.roughness = 0.14
 	scr_mat.emission_enabled = true
-	scr_mat.emission = Color(0.22, 0.62, 0.85)
+	scr_mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	scr_mat.emission = Color(0.92, 0.97, 1.0)
 	scr_mat.emission_energy_multiplier = 0.0
 	scr.material_override = scr_mat
 	root.add_child(scr)
@@ -744,8 +754,8 @@ func _build_ceiling_and_cctv() -> void:
 		var l_inst := _spawn_glb("lamp", self, Vector3(0.0, 3.32, lamp_z[i]), 90.0)
 		var l := OmniLight3D.new()
 		l.position = Vector3(0.0, 3.05, lamp_z[i])
-		l.light_color = Color(0.74, 0.88, 1.0)
-		l.light_energy = 1.35
+		l.light_color = Color(0.74, 0.95, 0.8)
+		l.light_energy = 1.7
 		l.omni_range = 8.5
 		add_child(l)
 		ceiling_lights.append(l)
@@ -754,9 +764,9 @@ func _build_ceiling_and_cctv() -> void:
 			l.shadow_enabled = true
 			_collect_emissive_mats(l_inst, flicker_tube_mats)
 
-	# Security cameras in corners
-	_spawn_glb("cctv", self, Vector3(-4.65, 2.9, 6.75), -135.0)
-	_spawn_glb("cctv", self, Vector3(4.65, 2.9, -6.75), 35.0)
+	# Security cameras bolted flush on front & back walls, aimed down the aisle
+	_spawn_glb("cctv", self, Vector3(-4.1, 2.95, 7.19), 180.0)
+	_spawn_glb("cctv", self, Vector3(4.15, 2.95, -7.19), 0.0)
 
 func _build_set_dressing() -> void:
 	# 2009 warnet dressing: snack rack and water dispenser near the entrance,
@@ -826,6 +836,104 @@ func _collect_emissive_mats(node: Node, out: Array[StandardMaterial3D]) -> void:
 func _on_interacted(interaction_id: String) -> void:
 	emit_signal("object_interacted", interaction_id)
 
+func _fill_rect(img: Image, x0: int, y0: int, w: int, h: int, col: Color) -> void:
+	var iw := img.get_width()
+	var ih := img.get_height()
+	for y in range(maxi(0, y0), mini(ih, y0 + h)):
+		for x in range(maxi(0, x0), mini(iw, x0 + w)):
+			img.set_pixel(x, y, col)
+
+func _make_crt_screen_texture(style: int) -> ImageTexture:
+	var key := "crt_screen_%d" % style
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var w := 192
+	var h := 144
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var kind := style % 5
+	if kind == 0:
+		# Classic 2009 Windows XP + mIRC / Billing window
+		_fill_rect(img, 0, 0, w, h, Color("#1b4c7a"))
+		_fill_rect(img, 0, h - 14, w, 14, Color("#1c58b8"))
+		_fill_rect(img, 0, h - 14, 34, 14, Color("#3a8f34"))
+		_fill_rect(img, 14, 10, w - 28, h - 32, Color("#d4d0c8"))
+		_fill_rect(img, 14, 10, w - 28, 12, Color("#0a246a"))
+		_fill_rect(img, 18, 25, w - 70, h - 52, Color("#ffffff"))
+		_fill_rect(img, w - 48, 25, 30, h - 52, Color("#f2f2f2"))
+		for row in range(9):
+			var lw := 52 + ((row * 37) % 58)
+			var lc := Color("#1a2b4c") if row % 3 != 0 else Color("#8f1d1d")
+			_fill_rect(img, 22, 30 + row * 8, lw, 3, lc)
+	elif kind == 1:
+		# 2009 Warnet FPS Game (Point Blank / CS 1.6 vibe)
+		_fill_rect(img, 0, 0, w, 62, Color("#2a3538"))
+		_fill_rect(img, 0, 62, w, h - 62, Color("#3b352c"))
+		# Warehouse crate & corridor silhouette
+		_fill_rect(img, 24, 34, 48, 56, Color("#564632"))
+		_fill_rect(img, 124, 42, 42, 48, Color("#493d2e"))
+		_fill_rect(img, 86, 48, 20, 34, Color("#1d2326"))
+		# Gun barrel lower-right
+		_fill_rect(img, 118, 92, 62, 36, Color("#1b1d20"))
+		_fill_rect(img, 126, 86, 18, 12, Color("#2c3035"))
+		# Green crosshair + classic HUD
+		_fill_rect(img, w / 2 - 6, h / 2, 13, 1, Color("#38ff5a"))
+		_fill_rect(img, w / 2, h / 2 - 6, 1, 13, Color("#38ff5a"))
+		_fill_rect(img, 8, h - 18, 42, 10, Color("#121814"))
+		_fill_rect(img, 12, h - 15, 30, 4, Color("#e8a828"))
+		_fill_rect(img, w - 46, h - 18, 38, 10, Color("#121814"))
+		_fill_rect(img, w - 42, h - 15, 24, 4, Color("#f0c848"))
+		_fill_rect(img, w - 58, 8, 50, 5, Color("#d44234"))
+	elif kind == 2:
+		# 2009 Web Browser (Friendster / Kaskus / Forum)
+		_fill_rect(img, 0, 0, w, h, Color("#e8eaee"))
+		_fill_rect(img, 0, 0, w, 12, Color("#1f4e99"))
+		_fill_rect(img, 0, 12, w, 12, Color("#d4d0c8"))
+		_fill_rect(img, 10, 15, w - 34, 6, Color("#ffffff"))
+		_fill_rect(img, 12, 30, w - 24, 18, Color("#2a6bb3"))
+		_fill_rect(img, 12, 54, 42, 68, Color("#cfd8e6"))
+		_fill_rect(img, 60, 54, w - 72, 68, Color("#ffffff"))
+		for row in range(6):
+			_fill_rect(img, 66, 60 + row * 10, 62 + ((row * 29) % 44), 4, Color("#3a4454"))
+		_fill_rect(img, 0, h - 12, w, 12, Color("#1c58b8"))
+	elif kind == 3:
+		# 2009 MMORPG (Ragnarok / Seal style)
+		_fill_rect(img, 0, 0, w, h, Color("#4e6a3c"))
+		_fill_rect(img, 0, 0, w, 34, Color("#3b522e"))
+		_fill_rect(img, 76, 54, 40, 42, Color("#6b824f"))
+		# Top-left status window
+		_fill_rect(img, 6, 6, 64, 24, Color("#202632"))
+		_fill_rect(img, 10, 12, 52, 5, Color("#d84339"))
+		_fill_rect(img, 10, 20, 44, 5, Color("#3a7bd5"))
+		# Bottom skill hotbar & chat
+		_fill_rect(img, 24, h - 20, w - 48, 14, Color("#1f232c"))
+		for s in range(7):
+			_fill_rect(img, 30 + s * 19, h - 17, 14, 8, Color("#c89b3c") if s % 2 == 0 else Color("#4a8fd4"))
+	else:
+		# Windows XP Desktop + Winamp + Notepad
+		_fill_rect(img, 0, 0, w, 78, Color("#3e82d8"))
+		_fill_rect(img, 0, 78, w, h - 78, Color("#499439"))
+		for ic in range(4):
+			_fill_rect(img, 10, 12 + ic * 22, 12, 12, Color("#f2d16b"))
+		# Notepad window
+		_fill_rect(img, 38, 16, 86, 88, Color("#ffffff"))
+		_fill_rect(img, 38, 16, 86, 10, Color("#0a246a"))
+		for row in range(6):
+			_fill_rect(img, 44, 32 + row * 10, 46 + ((row * 19) % 28), 3, Color("#242830"))
+		# Winamp dark player
+		_fill_rect(img, 128, 28, 54, 42, Color("#1a1e26"))
+		_fill_rect(img, 132, 34, 46, 12, Color("#081408"))
+		_fill_rect(img, 136, 38, 26, 4, Color("#38e858"))
+		_fill_rect(img, 0, h - 14, w, 14, Color("#1c58b8"))
+		_fill_rect(img, 0, h - 14, 32, 14, Color("#3a8f34"))
+
+	# Subtle CRT scanlines
+	for y in range(0, h, 2):
+		for x in range(w):
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.14))
+	var tex := ImageTexture.create_from_image(img)
+	_mat_cache[key] = tex
+	return tex
+
 func refresh_visuals() -> void:
 	for i in range(ceiling_lights.size()):
 		var l := ceiling_lights[i]
@@ -834,23 +942,32 @@ func refresh_visuals() -> void:
 		elif GameState.current_night >= 5:
 			l.light_energy = 0.22
 		else:
-			l.light_energy = 1.35
+			l.light_energy = 1.7
 
 	for pc_num in customer_nodes.keys():
 		var cust_node: Node3D = customer_nodes[pc_num]
 		var scr_mat: StandardMaterial3D = pc_screen_mats[pc_num]
 		var scr_light: OmniLight3D = pc_screen_lights[pc_num]
 		var c: Dictionary = GameState.get_customer_by_pc(pc_num)
-		if c.is_empty() or GameState.power_out:
-			cust_node.visible = false
+		var is_active := false
+		if not c.is_empty() and not GameState.power_out:
+			var prog: Dictionary = GameState.customer_progress.get(c["id"], {})
+			is_active = not prog.get("billed", false)
+
+		cust_node.visible = is_active
+		if is_active:
+			var tex := _make_crt_screen_texture(pc_num + GameState.current_night)
+			scr_mat.albedo_color = Color(0.55, 0.58, 0.60)
+			scr_mat.albedo_texture = tex
+			scr_mat.emission_texture = tex
+			scr_mat.emission_energy_multiplier = 0.85
+			scr_light.light_energy = 0.65
+		else:
+			scr_mat.albedo_color = Color(0.025, 0.032, 0.035)
+			scr_mat.albedo_texture = null
+			scr_mat.emission_texture = null
 			scr_mat.emission_energy_multiplier = 0.0
 			scr_light.light_energy = 0.0
-		else:
-			var prog: Dictionary = GameState.customer_progress.get(c["id"], {})
-			var is_done: bool = prog.get("billed", false)
-			cust_node.visible = not is_done
-			scr_mat.emission_energy_multiplier = 0.0 if is_done else 1.5
-			scr_light.light_energy = 0.0 if is_done else 0.75
 
 	if backroom_light:
 		if GameState.power_out:
@@ -862,7 +979,7 @@ func refresh_visuals() -> void:
 
 	if GameState.current_night >= 5:
 		pc13_seal_group.visible = false
-		pc13_screen_mat.emission_energy_multiplier = 2.6
+		pc13_screen_mat.emission_energy_multiplier = 1.5
 		pc13_light.light_energy = 2.4
 	else:
 		pc13_seal_group.visible = true

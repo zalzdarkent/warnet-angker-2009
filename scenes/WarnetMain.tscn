@@ -7,20 +7,38 @@
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
-background_color = Color(0.015, 0.02, 0.03, 1)
+background_color = Color(0.008, 0.01, 0.009, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.11, 0.14, 0.2, 1)
-ambient_light_energy = 0.42
+ambient_light_color = Color(0.1, 0.13, 0.11, 1)
+ambient_light_energy = 1.15
 tonemap_mode = 3
+tonemap_exposure = 1.45
+tonemap_white = 4.0
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 3.2
+ssao_power = 1.6
+ssil_enabled = false
 glow_enabled = true
-glow_intensity = 0.65
-glow_bloom = 0.2
+glow_intensity = 0.5
+glow_strength = 0.9
+glow_bloom = 0.05
+glow_hdr_threshold = 1.1
 fog_enabled = true
-fog_mode = 1
-fog_light_color = Color(0.04, 0.06, 0.09, 1)
-fog_density = 0.065
-fog_depth_begin = 2.0
-fog_depth_end = 15.0
+fog_light_color = Color(0.06, 0.075, 0.062, 1)
+fog_light_energy = 0.8
+fog_density = 0.085
+fog_sky_affect = 1.0
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.012
+volumetric_fog_albedo = Color(0.62, 0.66, 0.58, 1)
+volumetric_fog_emission = Color(0.01, 0.014, 0.01, 1)
+volumetric_fog_length = 22.0
+volumetric_fog_anisotropy = 0.55
+adjustment_enabled = true
+adjustment_brightness = 1.18
+adjustment_contrast = 1.14
+adjustment_saturation = 0.62
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_1"]
 radius = 0.34
@@ -28,10 +46,12 @@ height = 1.7
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
 shader = ExtResource("4_shader")
-shader_parameter/dither_strength = 0.24
-shader_parameter/color_levels = 28.0
-shader_parameter/vignette_strength = 0.62
-shader_parameter/grain_strength = 0.032
+shader_parameter/dither_strength = 0.3
+shader_parameter/color_levels = 22.0
+shader_parameter/vignette_strength = 0.45
+shader_parameter/grain_strength = 0.05
+shader_parameter/aberration = 0.0010
+shader_parameter/grade = 0.40
 
 [node name="WarnetMain" type="Node3D"]
 script = ExtResource("1_main")
@@ -61,12 +81,13 @@ target_position = Vector3(0, 0, -3.4)
 
 [node name="Flashlight" type="SpotLight3D" parent="Player/Head/Camera3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, -0.1, -0.05)
-light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 5.4
+light_color = Color(1, 0.86, 0.6, 1)
+light_energy = 3.6
+light_volumetric_fog_energy = 1.6
 shadow_enabled = true
 spot_range = 17.0
-spot_attenuation = 1.05
-spot_angle = 45.0
+spot_attenuation = 1.5
+spot_angle = 34.0
 spot_angle_attenuation = 1.15
 
 [node name="PostProcessLayer" type="CanvasLayer" parent="."]
@@ -95,10 +116,10 @@ mouse_filter = 2
 
 [node name="TopLeftPanel" type="PanelContainer" parent="HUD/GameplayHUD"]
 layout_mode = 0
-offset_left = 18.0
-offset_top = 18.0
-offset_right = 560.0
-offset_bottom = 150.0
+offset_left = 22.0
+offset_top = 20.0
+offset_right = 412.0
+offset_bottom = 112.0
 mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="HUD/GameplayHUD/TopLeftPanel"]
@@ -111,7 +132,7 @@ theme_override_constants/separation = 8
 
 [node name="ChapterLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.13, 0.83, 0.93, 1)
+theme_override_colors/font_color = Color(0.72, 0.17, 0.14, 1)
 theme_override_font_sizes/font_size = 11
 text = "BAB 1 · SHIFT PERTAMA"
 
@@ -121,19 +142,19 @@ size_flags_horizontal = 3
 
 [node name="ClockLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.62, 0.72, 1)
+theme_override_colors/font_color = Color(0.55, 0.50, 0.41, 1)
 theme_override_font_sizes/font_size = 11
 text = "23:10 WIB"
 
 [node name="NightMoney" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox/HeaderRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.71, 0.28, 1)
+theme_override_colors/font_color = Color(0.80, 0.57, 0.23, 1)
 theme_override_font_sizes/font_size = 11
 text = "Rp 0"
 
 [node name="InfoLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
+theme_override_colors/font_color = Color(0.88, 0.84, 0.75, 1)
 theme_override_font_sizes/font_size = 14
 text = "MALAM 1"
 autowrap_mode = 2
@@ -147,7 +168,7 @@ show_percentage = false
 
 [node name="MoneyLabel" type="Label" parent="HUD/GameplayHUD/TopLeftPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.45, 0.52, 0.62, 1)
+theme_override_colors/font_color = Color(0.50, 0.45, 0.36, 1)
 theme_override_font_sizes/font_size = 11
 text = "TARGET: Rp 15.000"
 
@@ -185,7 +206,7 @@ mouse_filter = 2
 
 [node name="PromptLabel" type="Label" parent="HUD/GameplayHUD/PromptPanel"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.73, 0.94, 1, 1)
+theme_override_colors/font_color = Color(0.85, 0.62, 0.50, 1)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -209,12 +230,12 @@ theme_override_constants/separation = 10
 [node name="AccentBar" type="ColorRect" parent="HUD/GameplayHUD/NotifPanel/NotifRow"]
 custom_minimum_size = Vector2(3, 0)
 layout_mode = 2
-color = Color(0.96, 0.71, 0.28, 1)
+color = Color(0.80, 0.57, 0.23, 1)
 
 [node name="NotifLabel" type="Label" parent="HUD/GameplayHUD/NotifPanel/NotifRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.99, 0.87, 0.38, 1)
+theme_override_colors/font_color = Color(0.85, 0.65, 0.30, 1)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -237,7 +258,7 @@ mouse_filter = 2
 
 [node name="ControlsLabel" type="Label" parent="HUD/GameplayHUD/ControlsPanel"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.62, 0.72, 1)
+theme_override_colors/font_color = Color(0.55, 0.50, 0.41, 1)
 theme_override_font_sizes/font_size = 12
 text = "[WASD] Jalan  ·  [Mouse/Panah] Lihat  ·  [F] Senter  ·  [E] Interaksi  ·  [ESC] Jeda"
 horizontal_alignment = 1

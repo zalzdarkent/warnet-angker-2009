@@ -17,9 +17,10 @@ func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	AudioManager.stop_ambient()
 
-	$Grid.texture = UITheme.grid_texture(Color(UITheme.BORDER, 0.30), 48)
-	$Glow.texture = UITheme.glow_texture(UITheme.ACCENT_DEEP, 640)
-	$Glow.modulate = Color(1, 1, 1, 0.7)
+	UITheme.horror_backdrop(self, $Grid, $Glow)
+	for n in ["Title", "Title2", "Subtitle"]:
+		($Margin/Row/Hero.get_node(n) as Label).add_theme_font_override("font", UITheme.display_font())
+	($Margin/Row/MenuCard/CenterBox/MenuTitle as Label).add_theme_font_override("font", UITheme.display_font())
 
 	menu_card.add_theme_stylebox_override("panel", UITheme.panel_box(
 		Color(UITheme.SURFACE, 0.92), UITheme.BORDER, UITheme.R_LG, 30, 26))

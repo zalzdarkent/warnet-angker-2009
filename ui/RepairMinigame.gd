@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.01, 0.015, 0.025, 0.84)
+	bg.color = Color(0.02, 0.015, 0.012, 0.84)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 

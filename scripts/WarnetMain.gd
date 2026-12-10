@@ -113,17 +113,35 @@ func _notification(what: int) -> void:
 		_ask_leave("quit")
 
 func _style_hud() -> void:
-	top_left_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color(UITheme.SURFACE, 0.88), UITheme.BORDER, UITheme.R_MD, 16, 10))
-	prompt_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color(UITheme.SURFACE, 0.94), Color(UITheme.ACCENT, 0.55), UITheme.R_MD, 18, 8))
-	notif_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color("#1A1305", 0.94), Color(UITheme.AMBER, 0.55), UITheme.R_MD, 18, 10))
-	controls_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
-		Color(UITheme.BG, 0.78), UITheme.BORDER_SOFT, UITheme.R_MD, 14, 8))
+	# Minimalist indie-horror objective: transparent backdrop, thin blood-red left rule, drop shadows
+	var obj_sb := StyleBoxFlat.new()
+	obj_sb.bg_color = Color(0.02, 0.015, 0.012, 0.28)
+	obj_sb.border_color = Color(UITheme.ACCENT, 0.80)
+	obj_sb.border_width_left = 2
+	obj_sb.content_margin_left = 12
+	obj_sb.content_margin_right = 12
+	obj_sb.content_margin_top = 6
+	obj_sb.content_margin_bottom = 6
+	top_left_panel.add_theme_stylebox_override("panel", obj_sb)
 
-	money_bar.add_theme_stylebox_override("background", UITheme.panel_box(UITheme.SURFACE_3, UITheme.BORDER_SOFT, 3, 0, 3))
-	money_bar.add_theme_stylebox_override("fill", UITheme.panel_box(UITheme.SUCCESS, UITheme.SUCCESS, 3, 0, 3))
+	for lbl in [chapter_lbl, clock_lbl, night_money_lbl, money_lbl]:
+		lbl.add_theme_font_override("font", UITheme.mono_font())
+		lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		lbl.add_theme_constant_override("shadow_offset_x", 1)
+		lbl.add_theme_constant_override("shadow_offset_y", 1)
+	hud_info.add_theme_font_override("font", UITheme.display_font())
+	hud_info.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
+	hud_info.add_theme_constant_override("shadow_offset_x", 1)
+	hud_info.add_theme_constant_override("shadow_offset_y", 2)
+
+	# Hide RPG-style progress bar and bottom WASD bar (controls live in Settings > Kontrol)
+	money_bar.visible = false
+	controls_panel.visible = false
+
+	prompt_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color(0.03, 0.02, 0.018, 0.72), Color(UITheme.BORDER, 0.65), UITheme.R_SM, 14, 6))
+	notif_panel.add_theme_stylebox_override("panel", UITheme.panel_box(
+		Color("#18100A", 0.88), Color(UITheme.AMBER, 0.50), UITheme.R_SM, 16, 8))
 
 	prompt_panel.visible = false
 	prompt_panel.modulate.a = 1.0

@@ -25,10 +25,22 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.008, 0.012, 0.02, 0.985)
+	bg.color = Color(0.02, 0.015, 0.012, 0.985)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	add_child(UITheme.grid_rect(Color(UITheme.BORDER, 0.18), 52))
+	var soot := TextureRect.new()
+	soot.texture = UITheme.soot_texture()
+	soot.stretch_mode = TextureRect.STRETCH_TILE
+	soot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	soot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(soot)
+	var vig := TextureRect.new()
+	vig.texture = UITheme.vignette_texture()
+	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(vig)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,7 +78,7 @@ func _build_ui() -> void:
 	_story_lbl.bbcode_enabled = true
 	_story_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_story_lbl.add_theme_font_size_override("normal_font_size", UITheme.FS_LG)
-	_story_lbl.add_theme_color_override("default_color", Color("#E2E8F0"))
+	_story_lbl.add_theme_color_override("default_color", Color("#D9D0BC"))
 	v.add_child(_story_lbl)
 
 	var foot := HBoxContainer.new()
